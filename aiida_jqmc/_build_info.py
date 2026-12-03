@@ -67,14 +67,18 @@ def _git(*args: str) -> str | None:
 @functools.cache
 def build_info() -> tuple[str, str]:
     """``(version, git_commit)`` of the running code."""
+    # Tracked, not merely inside some work tree: a virtual environment placed in a project directory would otherwise
+    # report that project's HEAD.
+    tracked = _git("ls-files", "--error-unmatch", "__init__.py") is not None
     commit = _git("rev-parse", "HEAD")
     root = _git("rev-parse", "--show-toplevel")
-    if commit and root and _FULL_HASH.fullmatch(commit):
+    if tracked and commit and root and _FULL_HASH.fullmatch(commit):
         try:
             from setuptools_scm import get_version
 
             version = get_version(root=root, local_scheme="no-local-version")
-        except Exception:
+        except (ImportError, LookupError):
+            # setuptools_scm is a build requirement, not always installed; LookupError: no version from git.
             version = "unknown"
         return version, commit
     try:

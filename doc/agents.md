@@ -6,8 +6,8 @@ aiida-jqmc is designed to be driven by a caller that takes the scientific
 decisions itself: an AI agent, a script or a person at the AiiDA shell. The
 plugin runs what it is given, records everything, and reports every number
 jqmc printed; it never chooses a run length, a time step or an error bar, and
-never declares a calculation converged. This page shows the loop such a caller,
-typically an AI agent, runs. It continues the {doc}`quickstart`.
+never declares a calculation converged. This page shows the loop such a caller
+runs. It continues the {doc}`quickstart`.
 
 ## 1. Start from a known input
 
@@ -22,7 +22,7 @@ from aiida_jqmc.utils import parameters_from_toml
 
 load_profile()
 parameters, removed = parameters_from_toml("vmc.toml")  # drops restart, restart_chk, hamiltonian_h5, max_time
-# control.verbosity defaults to "high": all optimizer diagnostics in output_parameters
+# jqmc's default verbosity is "low"; give control.verbosity = "high" for every optimizer diagnostic
 
 builder = WorkflowFactory("jqmc.restart").get_builder()
 builder.jqmc.code = orm.load_code("jqmc@<computer>")
@@ -39,23 +39,27 @@ node = submit(builder)
 
 ## 2. Read the results, not the log
 
-`output_parameters` holds every number of the log, structured; its fields,
-types and units are described by a JSON Schema the caller can read:
+`output_parameters` holds the results jqmc writes to its results file
+(`jqmc_output.jsonl`); its fields, types and units are described by a JSON
+Schema the caller can read. It holds nothing that grows with the number of
+optimization steps: a VMC run stores `num_steps` and `last_step`, and the
+records of every step are read again from the stored results file when they
+are needed:
 
 ```python
-from aiida_jqmc.schemas import output_parameters_schema
+from aiida_jqmc.schemas import output_parameters_schema, vmc_step_schema
+from aiida_jqmc.statistics import vmc_steps
 
 schema = output_parameters_schema("vmc")  # a dict (JSON Schema, draft 2020-12)
 out = node.outputs.output_parameters.get_dict()
-last = out["steps"][-1]
+last = out["last_step"]
 last["energy"], last["energy_error"], last["max_force"], last["signal_to_noise_ratio"]
 last["diagnostics"]["sr_solve"]  # {regime, method, iterations, residual, tolerance, converged}
 last["top_coordinates"]  # the coordinates with the largest force signal-to-noise
 out["input_parameters"]  # the input as jqmc applied it: explicit, defaults, restored
+steps = vmc_steps(node)  # every step record (vmc_step_schema()); of every job for a JqmcRestartWorkChain
 ```
 
-If `out["unparsed_numeric_lines"]` is not empty, jqmc printed numbers the
-parser does not structure yet; they are listed verbatim so nothing is lost.
 The full field list is in {doc}`output_schema`.
 
 ## 3. Decide
@@ -98,15 +102,22 @@ submit(builder)
 To use the optimized wavefunction downstream, pass `output_hamiltonian` (the
 last dump) as the `hamiltonian` of the next calculation; with
 `metadata.options.all_hamiltonians = True` every dump is stored as
-`output_hamiltonians.step_<N>`, so an earlier step can be chosen instead.
+`output_hamiltonians.step_<N>`, so an earlier step can be chosen instead. The
+dumps are stored also when the calculation or the work chain failed (e.g. an
+optimization that diverged until jqmc raised an exception): choose the step
+from the energies of `aiida_jqmc.statistics.vmc_steps(node)`, which include
+the steps of the failed job.
 
 ## 5. Handle failures by their exit code
 
 Each failure has its own exit code (see {doc}`calculations` and
 {doc}`workflows`); the message carries jqmc's own error text when there is
-one. The work chain resubmits only interruptions (wall time, node failure);
+one. The work chain resubmits only interruptions (wall time, node failure) and,
+once, a job that wrote no run record (`ERROR_NO_RUN_RECORD` (306));
 everything else stops and is left to the caller: `ERROR_INVALID_INPUT` (303)
-means the input must change, `ERROR_JQMC_EXCEPTION` (304) is a jqmc error to
+means the input must change (jqmc checks its own rules, e.g. a restart that
+changes the number of MPI processes or a key it restores from the checkpoint),
+`ERROR_JQMC_EXCEPTION` (304) is a jqmc error to
 report, `ERROR_TWIST_STOPPED_EARLY` (312) asks for a restart from its
 `remote_folder` (the incomplete twists are rerun) or a longer wall time.
 

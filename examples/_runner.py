@@ -199,11 +199,12 @@ def show(label: str, node) -> None:
 def continuation(parameters: dict, steps: int) -> dict:
     """Input that adds ``steps`` to a finished calculation: the same input without the keys
     jqmc restores from the checkpoint, and the new number of steps."""
-    from aiida_jqmc.workflows.restart import STEP_KEYS, _without_frozen_keys
+    from aiida_jqmc.calculations.jqmc import JOB_TYPES
+    from aiida_jqmc.workflows.restart import without_frozen_keys
 
     job_type = parameters["control"]["job_type"]
-    extended = _without_frozen_keys(copy.deepcopy(parameters), job_type)
-    extended[job_type][STEP_KEYS[job_type][0]] = steps
+    extended = without_frozen_keys(copy.deepcopy(parameters), job_type)
+    extended[job_type][JOB_TYPES[job_type].steps_key] = steps
     return extended
 
 

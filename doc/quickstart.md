@@ -118,7 +118,7 @@ verdi calcjob outputcat <PK>        # the jqmc stdout of a JqmcCalculation
 ```
 
 In Python, `node.exit_status` and `node.exit_message` give the same, and
-`output_parameters` holds every number of the jqmc log:
+`output_parameters` holds the results jqmc wrote to its results file (`jqmc_output.jsonl`):
 
 ```python
 from aiida import load_profile, orm

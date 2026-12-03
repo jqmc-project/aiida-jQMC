@@ -1,0 +1,4 @@
+Read restart checkpoint file(s) from mcmc/restart.h5.
+Found 2 MPI ranks.
+Total number of binned samples = 80
+E = -1.146217072197711 +- 0.0028724311875108683 Ha.

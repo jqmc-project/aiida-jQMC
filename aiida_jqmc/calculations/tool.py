@@ -34,23 +34,22 @@
 
 from __future__ import annotations
 
-import math
 import pathlib
 import shlex
+from dataclasses import dataclass
 
 from aiida import orm
 from aiida.common import datastructures
 from aiida.engine import CalcJob
+from aiida.engine.processes.calcjobs.calcjob import validate_calc_job
+from jqmc.output_json import TOOL_OUTPUT_FILENAME
 
-from aiida_jqmc.calculations.jqmc import checkpoint_name
+from aiida_jqmc.calculations.jqmc import checkpoint_name, jqmc_folder_error, results_filename
 
-__all__ = ("SUBCOMMANDS", "JqmcToolCalculation")
+__all__ = ("CONVERSION_COMMANDS", "INPUTS", "OUTPUT_FILES", "SUBCOMMANDS", "Input", "JqmcToolCalculation")
 
-# Subcommand -> what it reads and what it produces.
-#   input: "file" (one `input_file`), "checkpoint" / "checkpoints" (the restart.h5 of one /
-#          several `parent_folders`), "directory" (one `parent_folders` entry, linked whole,
-#          or an `input_folder`, copied), or "logs" (the jqmc stdout of one or more `parent_folders`)
-#   result: "hamiltonian" / "structure" (an output file), or the name of the stdout parser
+# Subcommand -> what it reads (a key of INPUTS) and what it produces: "hamiltonian" / "structure" (an output
+# file, OUTPUT_FILES), "analysis" (a table and a graph), or the kind of result jqmc-tool writes to its record.
 SUBCOMMANDS = {
     "trexio convert-to": {"input": "file", "result": "hamiltonian"},
     "trexio show-info": {"input": "file", "result": "info"},
@@ -58,13 +57,48 @@ SUBCOMMANDS = {
     "hamiltonian conv-wf": {"input": "file", "result": "hamiltonian"},
     "hamiltonian show-info": {"input": "file", "result": "info"},
     "hamiltonian to-xyz": {"input": "file", "result": "structure"},
-    "vmc analyze-output": {"input": "logs", "result": "analysis"},
+    "vmc analyze-output": {"input": "results", "result": "analysis"},
     "vmc average-wf": {"input": "files", "result": "hamiltonian"},
     "mcmc compute-energy": {"input": "checkpoint", "result": "energy"},
     "mcmc compute-force": {"input": "checkpoint", "result": "force"},
     "lrdmc compute-energy": {"input": "checkpoint", "result": "energy"},
     "lrdmc compute-force": {"input": "checkpoint", "result": "force"},
     "lrdmc extrapolate-energy": {"input": "checkpoints", "result": "extrapolation"},
+}
+
+
+@dataclass(frozen=True)
+class Input:
+    """The input ports a kind of subcommand input is given through."""
+
+    #: The ports of which exactly one is given.
+    sources: tuple[str, ...]
+    #: The other ports it may be given.
+    optional: tuple[str, ...] = ()
+    #: ``parent_folders`` holds exactly one folder.
+    one_folder: bool = False
+    #: Every ``parent_folders`` entry is the ``remote_folder`` of a JqmcCalculation.
+    jqmc_folders: bool = False
+
+
+#: Input kind -> the ports it is given through:
+#:   "file" (one `input_file`), "files" (`input_files`), "directory" (one `parent_folders` entry, linked
+#:   whole, or an `input_folder`, copied), "checkpoint" / "checkpoints" (the checkpoint of one / several
+#:   JqmcCalculations) or "results" (the results file of MPI rank 0 of one or more JqmcCalculations).
+INPUTS = {
+    "file": Input(("input_file",)),
+    "files": Input(("input_files",)),
+    "directory": Input(("parent_folders", "input_folder"), optional=("save_path",), one_folder=True),
+    "checkpoint": Input(("parent_folders",), one_folder=True, jqmc_folders=True),
+    "checkpoints": Input(("parent_folders",), jqmc_folders=True),
+    "results": Input(("parent_folders",), jqmc_folders=True),
+}
+_SOURCE_PORTS = ("input_file", "input_files", "parent_folders", "input_folder", "save_path")
+
+#: Result -> (the file jqmc-tool writes, given as ``-o``, the output port that stores it).
+OUTPUT_FILES = {
+    "hamiltonian": ("hamiltonian_data.h5", "output_hamiltonian"),
+    "structure": ("structure.xyz", "output_structure"),
 }
 
 # Options the plugin sets itself.
@@ -78,45 +112,14 @@ INTERACTIVE_OPTIONS = {
 GRAPH_OPTIONS = ("-s", "--save-graph")
 
 # Conversion selectors: given only through their AiiDA ports (tiling,
-# supertwist, twist_average), never through ``options``.
-_CONVERSION_COMMANDS = ("qe", "trexio convert-to")
-_SELECTOR_OPTIONS = ("--tiling", "--supertwist", "--twist-average")
-_TILED_QE_KINDS = ("pw", "bspline", "pgto", "pgto+pw")
-
-
-def _tiling_determinant(entries: list[int]) -> int:
-    """Return the exact determinant of a validated 3- or 9-entry matrix."""
-    if len(entries) == 3:
-        return entries[0] * entries[1] * entries[2]
-    a, b, c, d, e, f, g, h, i = entries
-    return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
-
-
-def validate_tiling(value: orm.List, _) -> str | None:
-    """Validate only the CLI shape and non-singularity; jQMC owns tiling geometry."""
-    entries = value.get_list()
-    if len(entries) not in (3, 9):
-        return "`tiling` must contain 3 diagonal entries or 9 row-major matrix entries."
-    if any(isinstance(item, bool) or not isinstance(item, int) for item in entries):
-        return "Every `tiling` entry must be an integer."
-    if _tiling_determinant(entries) == 0:
-        return "`tiling` must be non-singular."
-    return None
-
-
-def validate_supertwist(value: orm.List, _) -> str | None:
-    """Validate the fractional supercell coordinate passed to jQMC."""
-    entries = value.get_list()
-    if len(entries) != 3:
-        return "`supertwist` must contain three fractional supercell coordinates."
-    if any(isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(item) for item in entries):
-        return "Every `supertwist` coordinate must be finite."
-    return None
-
-
-def _option_value(options: dict, names: tuple[str, ...], default=None):
-    values = [options[name] for name in names if name in options]
-    return values[-1] if values else default
+# supertwist, twist_average, orbital_selection), never through ``options``.
+CONVERSION_COMMANDS = ("qe", "trexio convert-to")
+_SELECTORS = {
+    "tiling": "--tiling",
+    "supertwist": "--supertwist",
+    "twist_average": "--twist-average",
+    "orbital_selection": "--orbital-selection",
+}
 
 
 def validate_options(value: orm.Dict, _) -> str | None:
@@ -132,67 +135,49 @@ def validate_options(value: orm.Dict, _) -> str | None:
         values = option if isinstance(option, list) else [option]
         if not values or any(item is None or isinstance(item, (dict, list)) for item in values):
             return f"Option {key!r}: give a number, a string, true for a flag, or a list to repeat it."
+        if key in GRAPH_OPTIONS and not pathlib.PurePosixPath(str(option)).suffix:
+            return f"Option {key!r}: give a file name with the format as its suffix, e.g. 'graph.png'."
     return None
 
 
-def validate_inputs(value: dict, _) -> str | None:
+def _reads(command: str) -> str:
+    kind = INPUTS[SUBCOMMANDS[command]["input"]]
+    sources = " or ".join(f"`{port}`" for port in kind.sources)
+    optional = "".join(f" and optionally `{port}`" for port in kind.optional)
+    return f"{command!r} reads {sources}{optional}"
+
+
+def validate_inputs(value: dict, ctx) -> str | None:
     """The inputs must match what the subcommand reads."""
+    error = validate_calc_job(value, ctx)
+    if error is not None:
+        return error
     command = value["command"].value
     if command not in SUBCOMMANDS:
         return f"`command` must be one of {sorted(SUBCOMMANDS)}, got {command!r}."
-    kind = SUBCOMMANDS[command]["input"]
+    kind = INPUTS[SUBCOMMANDS[command]["input"]]
     options = value["options"].get_dict() if "options" in value else {}
-    tiling = value.get("tiling")
-    supertwist = value.get("supertwist")
-    twist_average = value.get("twist_average")
 
-    selectors = {"tiling": tiling, "supertwist": supertwist, "twist_average": twist_average}
-    if any(item is not None for item in selectors.values()) and command not in _CONVERSION_COMMANDS:
-        return f"`tiling`, `supertwist` and `twist_average` are only valid for {_CONVERSION_COMMANDS}."
-    if given := [option for option in _SELECTOR_OPTIONS if option in options]:
-        return f"Give {given} through the `tiling`, `supertwist` and `twist_average` inputs, not `options`."
-    if supertwist is not None and tiling is None:
-        return "`supertwist` requires `tiling`."
-    if supertwist is not None and twist_average is not None and twist_average.value:
-        return "`supertwist` and `twist_average` are mutually exclusive."
-    if tiling is not None:
-        j3 = _option_value(options, ("-j3", "--jastrow-3b-basis-set-type"))
-        if j3 == "mo":
-            return "Tiled conversion does not support `-j3 mo`; use an independent physical-supercell AO J3 basis."
-        if command == "trexio convert-to" and _option_value(options, ("--ao-conv-to",)) is not None:
-            return "Tiled TREXIO conversion preserves the source angular form; omit `--ao-conv-to`."
-        if command == "qe":
-            representation = _option_value(options, ("-k", "--kind"), "pgto+pw")
-            if representation not in _TILED_QE_KINDS:
-                return f"Tiled QE conversion supports {_TILED_QE_KINDS}, got {representation!r}."
+    if command not in CONVERSION_COMMANDS and (given := [port for port in _SELECTORS if port in value]):
+        return f"{given} are only valid for {CONVERSION_COMMANDS}."
+    if given := [option for option in _SELECTORS.values() if option in options]:
+        return f"Give {given} through the {', '.join(f'`{port}`' for port in _SELECTORS)} inputs, not `options`."
     for key in INTERACTIVE_OPTIONS.get(command, ()):
         if key in options:
             return f"Option {key!r} opens a window; use -s/--save-graph to store the graph instead."
+
+    given = [port for port in _SOURCE_PORTS if port in value]
+    if extra := sorted(set(given) - {*kind.sources, *kind.optional}):
+        return f"{_reads(command)}, not {extra}."
+    if len(set(given) & set(kind.sources)) != 1:
+        return f"{_reads(command)}."
     folders = value.get("parent_folders", {})
-    if "input_folder" in value and kind != "directory":
-        return f"`input_folder` is only read by {sorted(c for c, s in SUBCOMMANDS.items() if s['input'] == 'directory')}."
-    files = value.get("input_files", {})
-    if files and kind != "files":
-        return f"`input_files` are only read by {sorted(c for c, s in SUBCOMMANDS.items() if s['input'] == 'files')}."
-    if kind == "files":
-        if not files or folders or "input_file" in value:
-            return f"{command!r} reads one or more `input_files` and no `input_file` or `parent_folders`."
-        return None
-    if kind == "file":
-        if "input_file" not in value or folders:
-            return f"{command!r} reads one `input_file` and no `parent_folders`."
-    elif kind == "directory" and "input_folder" in value:
-        if folders or "input_file" in value:
-            return f"{command!r} reads either one of `parent_folders` or an `input_folder`, not both."
-    else:
-        if "input_file" in value or not folders:
-            return f"{command!r} reads `parent_folders` and no `input_file`."
-        if kind in ("checkpoint", "directory") and len(folders) != 1:
-            return f"{command!r} reads exactly one of `parent_folders`, got {len(folders)}."
-        if "save_path" in value and kind != "directory":
-            return f"`save_path` is only read by {sorted(c for c, s in SUBCOMMANDS.items() if s['input'] == 'directory')}."
-        code = value.get("code")
-        if code is not None and any(folder.computer.uuid != code.computer.uuid for folder in folders.values()):
+    if kind.one_folder and "parent_folders" in value and len(folders) != 1:
+        return f"{command!r} reads exactly one of `parent_folders`, got {len(folders)}."
+    for key, folder in folders.items():
+        if kind.jqmc_folders and (error := jqmc_folder_error(folder, f"parent_folders.{key}")):
+            return error
+        if folder.computer.uuid != value["code"].computer.uuid:
             return "`parent_folders` must be on the same computer as `code`."
     return None
 
@@ -228,13 +213,10 @@ class JqmcToolCalculation(CalcJob):
     * post-processing (``compute-energy``, ``compute-force``,
       ``extrapolate-energy``) reads the checkpoint ``restart.h5`` of each
       ``parent_folders`` entry (a JqmcCalculation ``remote_folder``) and reports
-      the parsed stdout in ``output_parameters``.
+      the result jqmc-tool writes to ``jqmc_tool_output.jsonl`` in ``output_parameters``.
     """
 
     _OUTPUT_FILE = "aiida.out"
-    _HAMILTONIAN_FILE = "hamiltonian_data.h5"
-    _CHECKPOINT_FILE = "restart.h5"
-    _STRUCTURE_FILE = "structure.xyz"
     _GRAPH_STEM = "graph"
 
     @classmethod
@@ -263,8 +245,8 @@ class JqmcToolCalculation(CalcJob):
             valid_type=orm.RemoteData,
             dynamic=True,
             required=False,
-            help="Remote folders: of JqmcCalculations whose checkpoints are post-processed, "
-            "or (``qe``) of the Quantum ESPRESSO run.",
+            help="Remote folders: the `remote_folder` of each JqmcCalculation whose checkpoint or results file is "
+            "post-processed, or (``qe``) the folder of the Quantum ESPRESSO run.",
         )
         spec.input(
             "input_folder",
@@ -282,14 +264,12 @@ class JqmcToolCalculation(CalcJob):
             "tiling",
             valid_type=orm.List,
             required=False,
-            validator=validate_tiling,
             help="Conversion only: three diagonal integers or nine row-major integers for the non-singular tiling matrix.",
         )
         spec.input(
             "supertwist",
             valid_type=orm.List,
             required=False,
-            validator=validate_supertwist,
             help="Tiled conversion only: three finite fractional coordinates selecting one physical-supercell sector.",
         )
         spec.input(
@@ -298,14 +278,22 @@ class JqmcToolCalculation(CalcJob):
             required=False,
             help="Conversion only: retain every complete sector and its converter-defined weight.",
         )
+        spec.input(
+            "orbital_selection",
+            valid_type=orm.Str,
+            required=False,
+            help="Conversion only: how jQMC selects the occupied orbitals, 'integer' (refuses fractional "
+            "occupations) or 'occupation' (accepts them, with warnings); without it jQMC uses 'integer'.",
+        )
         spec.inputs.validator = validate_inputs
+        spec.inputs["code"].required = True
 
         spec.inputs["metadata"]["options"]["withmpi"].default = False
         spec.inputs["metadata"]["options"]["output_filename"].default = cls._OUTPUT_FILE
         spec.inputs["metadata"]["options"]["parser_name"].default = "jqmc.tool"
         spec.inputs["metadata"]["options"]["resources"].default = {"num_machines": 1, "num_mpiprocs_per_machine": 1}
 
-        spec.output("output_parameters", valid_type=orm.Dict, required=False, help="Results parsed from the stdout.")
+        spec.output("output_parameters", valid_type=orm.Dict, required=False, help="The result jqmc-tool wrote to its record.")
         spec.output(
             "output_hamiltonian", valid_type=orm.SinglefileData, required=False, help="Conversions: the Hamiltonian written."
         )
@@ -326,7 +314,15 @@ class JqmcToolCalculation(CalcJob):
 
         spec.exit_code(301, "ERROR_OUTPUT_STDOUT_MISSING", message="The jqmc-tool stdout file was not retrieved.")
         spec.exit_code(303, "ERROR_TOOL_FAILED", message="jqmc-tool failed: {message}")
-        spec.exit_code(305, "ERROR_NOT_STARTED", message="jqmc-tool wrote nothing; see the scheduler stderr.")
+        spec.exit_code(
+            305, "ERROR_NOT_STARTED", message="jqmc-tool printed nothing on its stdout; read the retrieved stdout and stderr."
+        )
+        spec.exit_code(
+            307,
+            "ERROR_OUTPUT_MALFORMED",
+            message="The record file of jqmc-tool is not the record of one command (e.g. two jobs ran in the job "
+            "directory): {message}",
+        )
         spec.exit_code(312, "ERROR_OUTPUT_MISSING", message="jqmc-tool ended without its result: {message}")
         spec.exit_code(313, "ERROR_TILING_CONVERSION_FAILED", message="jQMC rejected the tiled conversion: {message}")
         spec.exit_code(
@@ -343,19 +339,21 @@ class JqmcToolCalculation(CalcJob):
         local_copy_list = []
         remote_symlink_list = []
         positional = []
-        retrieve_list = [self._OUTPUT_FILE]
-        if SUBCOMMANDS[command]["input"] == "file":
+        # The record of the command; a command that did not end wrote none, and retrieval skips the file.
+        retrieve_list = [self._OUTPUT_FILE, TOOL_OUTPUT_FILENAME]
+        kind = SUBCOMMANDS[command]["input"]
+        if kind == "file":
             node = self.inputs.input_file
             local_copy_list.append((node.uuid, node.filename, node.filename))
             positional.append(node.filename)
-        elif SUBCOMMANDS[command]["input"] == "files":
+        elif kind == "files":
             # One subdirectory per key keeps the original file names (jqmc-tool records them as the sources).
             for key in sorted(self.inputs.input_files):
                 node = self.inputs.input_files[key]
                 folder.get_subfolder(key, create=True)
                 local_copy_list.append((node.uuid, node.filename, f"{key}/{node.filename}"))
                 positional.append(f"{key}/{node.filename}")
-        elif SUBCOMMANDS[command]["input"] == "directory":
+        elif kind == "directory":
             if "input_folder" in self.inputs:
                 key = "input_folder"
                 local_copy_list.append((self.inputs.input_folder.uuid, "", key))
@@ -364,13 +362,12 @@ class JqmcToolCalculation(CalcJob):
                 parent = self.inputs.parent_folders[key]
                 remote_symlink_list.append((parent.computer.uuid, parent.get_remote_path(), key))
             save_path = self.inputs.save_path.value.strip("/") if "save_path" in self.inputs else ""
-            positional.append(f"{key}/{save_path}" if save_path else key)
-        elif SUBCOMMANDS[command]["input"] == "logs":
-            # The jqmc stdout of each parent, in key order (e.g. a VMC run and its continuations).
+            positional.append(str(pathlib.PurePosixPath(key, save_path)))
+        elif kind == "results":
+            # The results file of MPI rank 0 of each parent, in key order (e.g. a VMC run and its continuations).
             for key in sorted(self.inputs.parent_folders):
                 parent = self.inputs.parent_folders[key]
-                creator = parent.creator
-                name = creator.get_option("output_filename") if creator is not None else "aiida.out"
+                name = results_filename(parent.creator.inputs.parameters)
                 folder.get_subfolder(key, create=True)
                 remote_symlink_list.append((parent.computer.uuid, f"{parent.get_remote_path()}/{name}", f"{key}/{name}"))
                 positional.append(f"{key}/{name}")
@@ -379,35 +376,35 @@ class JqmcToolCalculation(CalcJob):
             for key in sorted(self.inputs.parent_folders):
                 parent = self.inputs.parent_folders[key]
                 # A twist-averaged run leaves a directory of per-twist checkpoints instead.
-                creator = parent.creator
-                name = checkpoint_name(creator) if creator is not None else self._CHECKPOINT_FILE
+                name = checkpoint_name(parent.creator)
                 path = f"{key}/{name}"
                 folder.get_subfolder(key, create=True)
                 remote_symlink_list.append((parent.computer.uuid, f"{parent.get_remote_path()}/{name}", path))
                 positional.append(path)
-        if SUBCOMMANDS[command]["result"] == "hamiltonian":
-            options = {**options, "-o": self._HAMILTONIAN_FILE}
-            retrieve_list.append(self._HAMILTONIAN_FILE)
-        if SUBCOMMANDS[command]["result"] == "structure":
-            options = {**options, "-o": self._STRUCTURE_FILE}
-            retrieve_list.append(self._STRUCTURE_FILE)
+        if SUBCOMMANDS[command]["result"] in OUTPUT_FILES:
+            name, _ = OUTPUT_FILES[SUBCOMMANDS[command]["result"]]
+            options = {**options, "-o": name}
+            retrieve_list.append(name)
         for key in GRAPH_OPTIONS:
             if key in options:
                 # Keep the requested format (the suffix), with a name the parser knows.
-                suffix = pathlib.PurePosixPath(str(options.pop(key))).suffix or ".png"
-                options[key] = f"{self._GRAPH_STEM}{suffix}"
+                options[key] = f"{self._GRAPH_STEM}{pathlib.PurePosixPath(str(options.pop(key))).suffix}"
                 retrieve_list.append(options[key])
 
         codeinfo = datastructures.CodeInfo()
         codeinfo.code_uuid = self.inputs.code.uuid
-        selection = []
-        if "tiling" in self.inputs:
-            selection.extend(["--tiling", " ".join(str(item) for item in self.inputs.tiling.get_list())])
-        if "supertwist" in self.inputs:
-            selection.extend(["--supertwist", " ".join(str(item) for item in self.inputs.supertwist.get_list())])
-        if "twist_average" in self.inputs and self.inputs.twist_average.value:
-            selection.append("--twist-average")
-        codeinfo.cmdline_params = [*shlex.split(command), *positional, *selection, *_command_line_options(options)]
+        # A matrix or a vector is one argument; twist_average is a flag.
+        selection = {
+            option: " ".join(str(item) for item in node.get_list()) if isinstance(node, orm.List) else node.value
+            for port, option in _SELECTORS.items()
+            if (node := self.inputs.get(port)) is not None
+        }
+        codeinfo.cmdline_params = [
+            *shlex.split(command),
+            *positional,
+            *_command_line_options(selection),
+            *_command_line_options(options),
+        ]
         codeinfo.stdout_name = self._OUTPUT_FILE
         codeinfo.withmpi = self.node.get_option("withmpi")
 

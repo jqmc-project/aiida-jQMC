@@ -1,0 +1,845 @@
+Program starts 2026-11-25 14:13:07
+
+------------------------------------------------
+      d8b  .d88888b.  888b     d888  .d8888b.   
+      Y8P d88P" "Y88b 8888b   d8888 d88P  Y88b  
+          888     888 88888b.d88888 888    888  
+     8888 888     888 888Y88888P888 888         
+      888 888     888 888 Y888P 888 888         
+      888 888 Y8b 888 888  Y8P  888 888    888  
+      888 Y88b.Y8b88P 888       888 Y88b  d88P  
+      888  "Y888888"  888       888   Y8888P    
+      888        Y8b                            
+     d88P                                       
+   888P                           Made on earth 
+------------------------------------------------
+
+jQMC: Python-based real-space ab-initio Quantum Monte Carlo package.
+version = 0.0.0
+git commit = 0000000000000000000000000000000000000000
+
+Authors: Kosuke Nakano [kousuke_1123@icloud.com]
+
+***The 3-Clause BSD License***
+
+Copyright (C) 2024- Kosuke Nakano
+All rights reserved.
+
+JAX distributed initialization is successful.
+
+*** XLA Global devices recognized by JAX***
+[CpuDevice(id=0), CpuDevice(id=2048)]
+*** XLA Local devices recognized by JAX***
+['Rank 0: [CpuDevice(id=0)]', 'Rank 1: [CpuDevice(id=2048)]']
+
+jax:    0.10.2
+jaxlib: 0.10.2
+numpy:  2.5.4
+python: 3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]
+device info: cpu-2, 1 local devices"
+process_count: 2
+platform: Linux x86_64
+JAX_PLATFORMS=cpu
+Input file = aiida.toml
+
+Input parameters are::
+
+**section:control**
+  job_type=vmc
+  verbosity=high
+  restart=False
+  restart_chk=restart.h5
+  hamiltonian_h5=hamiltonian_data.h5
+  max_time=3540
+
+**section:vmc**
+  num_mcmc_steps=1000
+  num_mcmc_warmup_steps=100
+  num_mcmc_bin_blocks=10
+  num_opt_steps=3
+
+JAX backend = cpu.
+Execution backend = XLA + Rust.
+Rust rayon threads = 1 (per MPI rank).
+
+The default value of mcmc_seed = 34456.
+The default value of number_of_walkers = 4.
+The default value of max_restart_chk_size_gb = 10.0.
+***WF optimization with Variational Monte Carlo***
+The default value of num_mcmc_per_measurement = 40.
+The default value of Dt = 2.0.
+The default value of epsilon_AS = 0.0.
+The default value of wf_dump_freq = 1.
+The default value of opt_J1_param = True.
+The default value of opt_J2_param = True.
+The default value of opt_J3_param = True.
+The default value of opt_geminal = False.
+The default value of fix_geminal_rank = 0.
+The default value of opt_J3_basis_exp = False.
+The default value of opt_J3_basis_coeff = False.
+The default value of opt_lambda_basis_exp = False.
+The default value of opt_lambda_basis_coeff = False.
+The default value of opt_JDTN_u_param = True.
+The default value of opt_JDTN_chi_param = True.
+The default value of opt_JDTN_f_param = True.
+The default value of optimizer_kwargs = {'method': 'sr', 'delta': 0.15, 'epsilon': 0.001, 'cg_flag': True, 'cg_max_iter': 10000, 'cg_tol': 1e-05, 'use_lm': True, 'lm_subspace_dim': 0, 'lm_cond': 0.001}.
+
+MO orthonormality (SD_data spin-up): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-dn): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-up): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-dn): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+  initial r_up_carts= [[[ 0.17302046  0.14734135  0.45668881]]
+
+ [[ 0.15610496  0.60038109  0.8905837 ]]
+
+ [[-0.07044312  0.52141852  1.40771353]]
+
+ [[-0.73058909  0.3007828   0.75169596]]]
+  initial r_dn_carts = [[[-0.02188678  0.07358559 -1.22437896]]
+
+ [[-0.1274077  -0.15547091 -0.43896035]]
+
+ [[ 0.03271243  0.78763759 -1.23199296]]
+
+ [[-0.09804957  0.25060457 -0.52594733]]]
+  initial r_up_carts.shape = (4, 1, 3)
+  initial r_dn_carts.shape = (4, 1, 3)
+
+The number of MPI process = 2.
+The number of walkers assigned for each MPI process = 4.
+
+==================================================================
+Printing out precision information.
+==================================================================
+Precision: Full Precision (FP64)
+Zone detail:
+  ao_bloch_eval: float64
+  ao_eval: float64
+  ao_grad_lap: float64
+  coulomb: float64
+  det_eval: float64
+  det_grad_lap: float64
+  det_ratio: float64
+  ewald: float64
+  jastrow_eval: float64
+  jastrow_grad_lap: float64
+  jastrow_grad_lap_carry: float64
+  jastrow_ratio: float64
+  local_energy: float64
+  mo_eval: float64
+  mo_grad: float64
+  mo_lap: float64
+  swct: float64
+  tiling_eval: float64
+  tiling_grad: float64
+  tiling_lap: float64
+  wf_eval: float64
+  wf_kinetic: float64
+  wf_ratio: float64
+==================================================================
+
+==================================================================
+Printing out information in hamiltonian_data instance.
+==================================================================
+**Structure_data
+  PBC flag = False
+  --------------------------------------------------
+  element, label, Z, x, y, z in cartesian (Bohr)
+  --------------------------------------------------
+  H, H, 1.0, 0.00000000, 0.00000000, -0.66140414
+  H, H, 1.0, 0.00000000, 0.00000000, 0.66140414
+  --------------------------------------------------
+**Coulomb_potential_data
+  ecp_flag = True
+**SD_data
+  occupied MO rows (up, dn) = (1, 1)
+  num_electron_up = 1
+  num_electron_dn = 1
+  time_reversal = True
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 10)
+**AOs_cart_gto_data**
+  Number of AOs = 10
+  Number of primitive AOs = 24
+  Angular part is the polynomial (Cartesian) function.
+  ------------------------------------
+  **basis set for atom index 1: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 10)
+**AOs_cart_gto_data**
+  Number of AOs = 10
+  Number of primitive AOs = 24
+  Angular part is the polynomial (Cartesian) function.
+  ------------------------------------
+  **basis set for atom index 1: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+**Jastrow_two_body_data
+  Jastrow 2b param = 1.0
+  2b Jastrow functional form is the pade type.
+**Jastrow_three_body_data
+  dim. of jastrow_3b_matrix = (1, 2)
+  j3 part of the jastrow_3b_matrix is symmetric? = True
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 10)
+**AOs_cart_gto_data**
+  Number of AOs = 10
+  Number of primitive AOs = 24
+  Angular part is the polynomial (Cartesian) function.
+  ------------------------------------
+  **basis set for atom index 1: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+==================================================================
+The chosen optimizer is 'sr'.
+  The homemade 'SR (aka natural gradient)' optimizer is used for wavefunction optimization.
+  use_lm=True, lm_subspace_dim=0: accelerated SR (aSR) gamma scaling.
+  Hyperparameters: asr_fallback_gamma=0.1, asr_gamma_max=0.5, cg_flag=True, cg_max_iter=10000, cg_tol=1e-05, delta=0.15, epsilon=0.001, lm_cond=0.001, lm_reference_weight_min=0.9, lm_subspace_dim=0, method=sr, use_device_optimizer=False, use_lm=True
+
+external_control_opt.toml is generated. 
+
+[memory] stage=optimize_pre_loop, RSS_peak_max=0.28 GB
+==================================================================
+Optimization step = 1/3.
+==================================================================
+Sampling steps this iteration = 1000.
+Warmup steps = 100.
+Bin blocks = 10.
+
+external_control_mcmc.toml is generated. 
+
+Start compilation of the MCMC_update funciton.
+End compilation of the MCMC_update funciton.
+Elapsed Time = 1.79 sec.
+
+[memory] stage=mcmc_post_warmup, RSS_peak_max=0.36 GB
+Start MCMC
+  Progress: MCMC step = 0/1000: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 10/1000: 1.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 20/1000: 2.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 30/1000: 3.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 40/1000: 4.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 50/1000: 5.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 60/1000: 6.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 70/1000: 7.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 80/1000: 8.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 90/1000: 9.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 100/1000: 10.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 110/1000: 11.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 120/1000: 12.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 130/1000: 13.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 140/1000: 14.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 150/1000: 15.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 160/1000: 16.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 170/1000: 17.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 180/1000: 18.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 190/1000: 19.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 200/1000: 20.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 210/1000: 21.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 220/1000: 22.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 230/1000: 23.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 240/1000: 24.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 250/1000: 25.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 260/1000: 26.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 270/1000: 27.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 280/1000: 28.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 290/1000: 29.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 300/1000: 30.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 310/1000: 31.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 320/1000: 32.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 330/1000: 33.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 340/1000: 34.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 350/1000: 35.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 360/1000: 36.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 370/1000: 37.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 380/1000: 38.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 390/1000: 39.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 400/1000: 40.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 410/1000: 41.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 420/1000: 42.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 430/1000: 43.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 440/1000: 44.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 450/1000: 45.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 460/1000: 46.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 470/1000: 47.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 480/1000: 48.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 490/1000: 49.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 500/1000: 50.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 510/1000: 51.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 520/1000: 52.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 530/1000: 53.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 540/1000: 54.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 550/1000: 55.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 560/1000: 56.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 570/1000: 57.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 580/1000: 58.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 590/1000: 59.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 600/1000: 60.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 610/1000: 61.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 620/1000: 62.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 630/1000: 63.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 640/1000: 64.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 650/1000: 65.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 660/1000: 66.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 670/1000: 67.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 680/1000: 68.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 690/1000: 69.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 700/1000: 70.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 710/1000: 71.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 720/1000: 72.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 730/1000: 73.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 740/1000: 74.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 750/1000: 75.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 760/1000: 76.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 770/1000: 77.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 780/1000: 78.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 790/1000: 79.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 800/1000: 80.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 810/1000: 81.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 820/1000: 82.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 830/1000: 83.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 840/1000: 84.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 850/1000: 85.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 860/1000: 86.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 870/1000: 87.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 880/1000: 88.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 890/1000: 89.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 900/1000: 90.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 910/1000: 91.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 920/1000: 92.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 930/1000: 93.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 940/1000: 94.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 950/1000: 95.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 960/1000: 96.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 970/1000: 97.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 980/1000: 98.0 %. Elapsed time = 2.3 sec.
+  Progress: MCMC step = 990/1000: 99.0 %. Elapsed time = 2.3 sec.
+  Progress: MCMC step = 1000/1000: 100.0 %. Elapsed time = 2.3 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 1000 steps. = 4.62 sec.
+Pre-compilation time for MCMC = 1.79 sec.
+Net total time for MCMC = 2.83 sec.
+Elapsed times per MCMC step, averaged over 1000 steps.
+  Time for MCMC update = 0.89 msec.
+  Time for computing e_L = 0.16 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 0.12 msec.
+  Time for computing de_L/dc = 0.54 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.00 msec.
+  Time for misc. (others) = 1.12 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 45.08 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.40 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -1.15510 +- 0.00327 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 3.
+Number of real optimization coordinates = 3.
+Optimization batch: route=host, local samples=3600, sampler ranks=2, real coordinates=3, storage parameters=3.
+  Derivative source j2_param: O shape=(3600,), D shape=(3600,), policy=direct_real, tangent=euclidean.
+  Derivative source j3_matrix: O shape=(3600, 1, 2), D shape=(3600, 1, 2), policy=direct_real, tangent=linear_tie.
+aSR: gamma+ = 0.136631, gamma- = -34.746167.
+aSR: selected gamma+ = 0.136631 (smaller-|gamma|, reference-connected root).
+aSR: selected root is in the steepest-descent direction.
+aSR: final gamma = 0.136631.
+Optimizer diagnostics:
+  Coordinates: real=3, storage=3, active=3, frozen=0 in 0 atomic group(s).
+  SR metric diagonal: all[min=8.328483e-04, max=2.188280e-02], active[min=8.328483e-04, max=2.188280e-02].
+  SR solve: regime=wide, method=CG, iterations=3, residual=1.012306e-15, tolerance=2.854387e-06, converged=True.
+  SR direction: ||q_SR||=1.015244e+01, max|q_SR|=7.765827e+00.
+  Top 3 coordinates by generalized-force signal-to-noise:
+    j3_matrix[q1]: force=+3.060928e-02 +- 1.184335e-03, signal-to-noise=2.584511e+01, metric_diag=2.188280e-02.
+    j2_param[q0]: force=-1.074673e-02 +- 5.713121e-04, signal-to-noise=1.881062e+01, metric_diag=4.768839e-03.
+    j3_matrix[q0]: force=+3.468070e-03 +- 2.418689e-04, signal-to-noise=1.433864e+01, metric_diag=8.328483e-04.
+  aSR decision: scale=1.366312e-01, model_fallback=False.
+  Change in linearized ln|Psi| norm = 9.406170e-03.
+  Final real-coordinate update: ||delta_q||=2.080712e-01, max|delta_q|=1.591582e-01.
+  [optimizer block] j2_param: ||force||=1.074673e-02, max|force|=1.074673e-02, max(S/N)=1.881062e+01, metric_diag[min=4.768839e-03, max=4.768839e-03].
+    update: ||delta_q||=1.591582e-01, max|delta_q|=1.591582e-01, ||delta_p||=1.591582e-01, max|delta_p|=1.591582e-01.
+  [optimizer block] j3_matrix: ||force||=3.080512e-02, max|force|=3.060928e-02, max(S/N)=2.584511e+01, metric_diag[min=8.328483e-04, max=2.188280e-02].
+    update: ||delta_q||=1.340234e-01, max|delta_q|=9.625105e-02, ||delta_p||=1.340234e-01, max|delta_p|=9.625105e-02.
+------------------------------------------------------------------
+Max generalized force = 0.0306 +- 0.0012 Ha/a.u.
+Max generalized force signal-to-noise = 25.845.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 3.
+np.count_nonzero(theta) = 3.
+max. and min. of |theta| are 0.15915820072422013 and 0.09326311567229643.
+  [aSR update] - block=j2_param size=1  ||delta_p||=1.592e-01  max|delta_p|=1.592e-01  max|applied update|=1.592e-01
+  [aSR update] - block=j3_matrix size=2  ||delta_p||=1.340e-01  max|delta_p|=9.625e-02  max|applied update|=9.625e-02
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_1.h5.
+
+==================================================================
+Optimization step = 2/3.
+==================================================================
+Sampling steps this iteration = 1000.
+Warmup steps = 100.
+Bin blocks = 10.
+
+external_control_mcmc.toml is generated. 
+
+Skipping compilation (JAX cache is warm from previous run).
+
+[memory] stage=mcmc_post_warmup, RSS_peak_max=0.41 GB
+Start MCMC
+  Progress: MCMC step = 0/1000: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 10/1000: 1.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 20/1000: 2.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 30/1000: 3.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 40/1000: 4.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 50/1000: 5.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 60/1000: 6.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 70/1000: 7.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 80/1000: 8.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 90/1000: 9.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 100/1000: 10.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 110/1000: 11.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 120/1000: 12.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 130/1000: 13.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 140/1000: 14.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 150/1000: 15.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 160/1000: 16.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 170/1000: 17.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 180/1000: 18.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 190/1000: 19.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 200/1000: 20.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 210/1000: 21.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 220/1000: 22.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 230/1000: 23.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 240/1000: 24.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 250/1000: 25.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 260/1000: 26.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 270/1000: 27.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 280/1000: 28.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 290/1000: 29.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 300/1000: 30.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 310/1000: 31.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 320/1000: 32.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 330/1000: 33.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 340/1000: 34.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 350/1000: 35.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 360/1000: 36.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 370/1000: 37.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 380/1000: 38.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 390/1000: 39.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 400/1000: 40.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 410/1000: 41.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 420/1000: 42.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 430/1000: 43.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 440/1000: 44.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 450/1000: 45.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 460/1000: 46.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 470/1000: 47.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 480/1000: 48.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 490/1000: 49.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 500/1000: 50.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 510/1000: 51.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 520/1000: 52.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 530/1000: 53.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 540/1000: 54.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 550/1000: 55.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 560/1000: 56.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 570/1000: 57.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 580/1000: 58.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 590/1000: 59.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 600/1000: 60.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 610/1000: 61.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 620/1000: 62.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 630/1000: 63.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 640/1000: 64.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 650/1000: 65.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 660/1000: 66.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 670/1000: 67.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 680/1000: 68.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 690/1000: 69.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 700/1000: 70.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 710/1000: 71.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 720/1000: 72.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 730/1000: 73.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 740/1000: 74.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 750/1000: 75.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 760/1000: 76.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 770/1000: 77.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 780/1000: 78.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 790/1000: 79.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 800/1000: 80.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 810/1000: 81.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 820/1000: 82.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 830/1000: 83.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 840/1000: 84.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 850/1000: 85.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 860/1000: 86.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 870/1000: 87.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 880/1000: 88.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 890/1000: 89.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 900/1000: 90.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 910/1000: 91.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 920/1000: 92.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 930/1000: 93.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 940/1000: 94.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 950/1000: 95.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 960/1000: 96.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 970/1000: 97.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 980/1000: 98.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 990/1000: 99.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 1000/1000: 100.0 %. Elapsed time = 2.2 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 1000 steps. = 2.38 sec.
+Pre-compilation time for MCMC = 0.00 sec.
+Net total time for MCMC = 2.38 sec.
+Elapsed times per MCMC step, averaged over 1000 steps.
+  Time for MCMC update = 0.96 msec.
+  Time for computing e_L = 0.19 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 0.12 msec.
+  Time for computing de_L/dc = 0.51 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.00 msec.
+  Time for misc. (others) = 0.60 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 45.05 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.41 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -1.15231 +- 0.00244 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 3.
+Number of real optimization coordinates = 3.
+Optimization batch: route=host, local samples=3600, sampler ranks=2, real coordinates=3, storage parameters=3.
+  Derivative source j2_param: O shape=(3600,), D shape=(3600,), policy=direct_real, tangent=euclidean.
+  Derivative source j3_matrix: O shape=(3600, 1, 2), D shape=(3600, 1, 2), policy=direct_real, tangent=linear_tie.
+aSR: gamma+ = 0.196128, gamma- = -34.801222.
+aSR: selected gamma+ = 0.196128 (smaller-|gamma|, reference-connected root).
+aSR: selected root is in the steepest-descent direction.
+aSR: final gamma = 0.196128.
+Optimizer diagnostics:
+  Coordinates: real=3, storage=3, active=3, frozen=0 in 0 atomic group(s).
+  SR metric diagonal: all[min=8.070070e-04, max=2.157308e-02], active[min=8.070070e-04, max=2.157308e-02].
+  SR solve: regime=wide, method=CG, iterations=3, residual=1.645205e-16, tolerance=2.354256e-06, converged=True.
+  SR direction: ||q_SR||=8.172276e+00, max|q_SR|=5.292596e+00.
+  Top 3 coordinates by generalized-force signal-to-noise:
+    j3_matrix[q1]: force=+2.562055e-02 +- 9.892126e-04, signal-to-noise=2.589994e+01, metric_diag=2.157308e-02.
+    j2_param[q0]: force=-1.183800e-02 +- 7.305010e-04, signal-to-noise=1.620532e+01, metric_diag=9.034987e-03.
+    j3_matrix[q0]: force=+2.766994e-03 +- 2.053851e-04, signal-to-noise=1.347222e+01, metric_diag=8.070070e-04.
+  aSR decision: scale=1.961276e-01, model_fallback=False.
+  Change in linearized ln|Psi| norm = 1.126065e-02.
+  Final real-coordinate update: ||delta_q||=2.404213e-01, max|delta_q|=1.557036e-01.
+  [optimizer block] j2_param: ||force||=1.183800e-02, max|force|=1.183800e-02, max(S/N)=1.620532e+01, metric_diag[min=9.034987e-03, max=9.034987e-03].
+    update: ||delta_q||=1.357544e-01, max|delta_q|=1.357544e-01, ||delta_p||=1.357544e-01, max|delta_p|=1.357544e-01.
+  [optimizer block] j3_matrix: ||force||=2.576953e-02, max|force|=2.562055e-02, max(S/N)=2.589994e+01, metric_diag[min=8.070070e-04, max=2.157308e-02].
+    update: ||delta_q||=1.984267e-01, max|delta_q|=1.557036e-01, ||delta_p||=1.984267e-01, max|delta_p|=1.557036e-01.
+------------------------------------------------------------------
+Max generalized force = 0.02562 +- 0.00099 Ha/a.u.
+Max generalized force signal-to-noise = 25.900.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 3.
+np.count_nonzero(theta) = 3.
+max. and min. of |theta| are 0.15570363437721207 and 0.12300220625475175.
+  [aSR update] - block=j2_param size=1  ||delta_p||=1.358e-01  max|delta_p|=1.358e-01  max|applied update|=1.358e-01
+  [aSR update] - block=j3_matrix size=2  ||delta_p||=1.984e-01  max|delta_p|=1.557e-01  max|applied update|=1.557e-01
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_2.h5.
+
+==================================================================
+Optimization step = 3/3.
+==================================================================
+Sampling steps this iteration = 1000.
+Warmup steps = 100.
+Bin blocks = 10.
+
+external_control_mcmc.toml is generated. 
+
+Skipping compilation (JAX cache is warm from previous run).
+
+[memory] stage=mcmc_post_warmup, RSS_peak_max=0.41 GB
+Start MCMC
+  Progress: MCMC step = 0/1000: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 10/1000: 1.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 20/1000: 2.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 30/1000: 3.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 40/1000: 4.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 50/1000: 5.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 60/1000: 6.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 70/1000: 7.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 80/1000: 8.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 90/1000: 9.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 100/1000: 10.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 110/1000: 11.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 120/1000: 12.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 130/1000: 13.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 140/1000: 14.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 150/1000: 15.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 160/1000: 16.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 170/1000: 17.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 180/1000: 18.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 190/1000: 19.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 200/1000: 20.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 210/1000: 21.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 220/1000: 22.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 230/1000: 23.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 240/1000: 24.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 250/1000: 25.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 260/1000: 26.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 270/1000: 27.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 280/1000: 28.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 290/1000: 29.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 300/1000: 30.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 310/1000: 31.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 320/1000: 32.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 330/1000: 33.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 340/1000: 34.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 350/1000: 35.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 360/1000: 36.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 370/1000: 37.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 380/1000: 38.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 390/1000: 39.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 400/1000: 40.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 410/1000: 41.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 420/1000: 42.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 430/1000: 43.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 440/1000: 44.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 450/1000: 45.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 460/1000: 46.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 470/1000: 47.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 480/1000: 48.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 490/1000: 49.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 500/1000: 50.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 510/1000: 51.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 520/1000: 52.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 530/1000: 53.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 540/1000: 54.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 550/1000: 55.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 560/1000: 56.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 570/1000: 57.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 580/1000: 58.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 590/1000: 59.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 600/1000: 60.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 610/1000: 61.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 620/1000: 62.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 630/1000: 63.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 640/1000: 64.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 650/1000: 65.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 660/1000: 66.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 670/1000: 67.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 680/1000: 68.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 690/1000: 69.0 %. Elapsed time = 1.5 sec.
+  Progress: MCMC step = 700/1000: 70.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 710/1000: 71.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 720/1000: 72.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 730/1000: 73.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 740/1000: 74.0 %. Elapsed time = 1.6 sec.
+  Progress: MCMC step = 750/1000: 75.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 760/1000: 76.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 770/1000: 77.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 780/1000: 78.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 790/1000: 79.0 %. Elapsed time = 1.7 sec.
+  Progress: MCMC step = 800/1000: 80.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 810/1000: 81.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 820/1000: 82.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 830/1000: 83.0 %. Elapsed time = 1.8 sec.
+  Progress: MCMC step = 840/1000: 84.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 850/1000: 85.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 860/1000: 86.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 870/1000: 87.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 880/1000: 88.0 %. Elapsed time = 1.9 sec.
+  Progress: MCMC step = 890/1000: 89.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 900/1000: 90.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 910/1000: 91.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 920/1000: 92.0 %. Elapsed time = 2.0 sec.
+  Progress: MCMC step = 930/1000: 93.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 940/1000: 94.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 950/1000: 95.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 960/1000: 96.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 970/1000: 97.0 %. Elapsed time = 2.1 sec.
+  Progress: MCMC step = 980/1000: 98.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 990/1000: 99.0 %. Elapsed time = 2.2 sec.
+  Progress: MCMC step = 1000/1000: 100.0 %. Elapsed time = 2.2 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 1000 steps. = 2.41 sec.
+Pre-compilation time for MCMC = 0.00 sec.
+Net total time for MCMC = 2.41 sec.
+Elapsed times per MCMC step, averaged over 1000 steps.
+  Time for MCMC update = 0.96 msec.
+  Time for computing e_L = 0.19 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 0.12 msec.
+  Time for computing de_L/dc = 0.52 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.00 msec.
+  Time for misc. (others) = 0.63 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 45.05 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.41 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -1.15628 +- 0.00253 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 3.
+Number of real optimization coordinates = 3.
+Optimization batch: route=host, local samples=3600, sampler ranks=2, real coordinates=3, storage parameters=3.
+  Derivative source j2_param: O shape=(3600,), D shape=(3600,), policy=direct_real, tangent=euclidean.
+  Derivative source j3_matrix: O shape=(3600, 1, 2), D shape=(3600, 1, 2), policy=direct_real, tangent=linear_tie.
+aSR: gamma+ = 0.196272, gamma- = -51.417215.
+aSR: selected gamma+ = 0.196272 (smaller-|gamma|, reference-connected root).
+aSR: selected root is in the steepest-descent direction.
+aSR: final gamma = 0.196272.
+Optimizer diagnostics:
+  Coordinates: real=3, storage=3, active=3, frozen=0 in 0 atomic group(s).
+  SR metric diagonal: all[min=8.265245e-04, max=2.216100e-02], active[min=8.265245e-04, max=2.216100e-02].
+  SR solve: regime=wide, method=CG, iterations=3, residual=1.571802e-16, tolerance=2.010036e-06, converged=True.
+  SR direction: ||q_SR||=6.178083e+00, max|q_SR|=4.283764e+00.
+  Top 3 coordinates by generalized-force signal-to-noise:
+    j3_matrix[q1]: force=+2.328178e-02 +- 8.366568e-04, signal-to-noise=2.782715e+01, metric_diag=2.216100e-02.
+    j3_matrix[q0]: force=+2.738633e-03 +- 1.694400e-04, signal-to-noise=1.616284e+01, metric_diag=8.265245e-04.
+    j2_param[q0]: force=-1.081363e-02 +- 7.975012e-04, signal-to-noise=1.355940e+01, metric_diag=1.702372e-02.
+  aSR decision: scale=1.962722e-01, model_fallback=False.
+  Change in linearized ln|Psi| norm = 9.267581e-03.
+  Final real-coordinate update: ||delta_q||=1.818879e-01, max|delta_q|=1.261176e-01.
+  [optimizer block] j2_param: ||force||=1.081363e-02, max|force|=1.081363e-02, max(S/N)=1.355940e+01, metric_diag[min=1.702372e-02, max=1.702372e-02].
+    update: ||delta_q||=8.097988e-02, max|delta_q|=8.097988e-02, ||delta_p||=8.097988e-02, max|delta_p|=8.097988e-02.
+  [optimizer block] j3_matrix: ||force||=2.344230e-02, max|force|=2.328178e-02, max(S/N)=2.782715e+01, metric_diag[min=8.265245e-04, max=2.216100e-02].
+    update: ||delta_q||=1.628664e-01, max|delta_q|=1.261176e-01, ||delta_p||=1.628664e-01, max|delta_p|=1.261176e-01.
+------------------------------------------------------------------
+Max generalized force = 0.02328 +- 0.00084 Ha/a.u.
+Max generalized force signal-to-noise = 27.827.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 3.
+np.count_nonzero(theta) = 3.
+max. and min. of |theta| are 0.12611760092952096 and 0.08097988035590789.
+  [aSR update] - block=j2_param size=1  ||delta_p||=8.098e-02  max|delta_p|=8.098e-02  max|applied update|=8.098e-02
+  [aSR update] - block=j3_matrix size=2  ||delta_p||=1.629e-01  max|delta_p|=1.261e-01  max|applied update|=1.261e-01
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_3.h5.
+
+Total elapsed time for optimization 3 steps. = 10.646490 sec.
+Elapsed times per optimization step, averaged over 3 steps.
+  Time for sampling = 3.336662 sec.
+  Time for computing E = 0.000705 sec.
+  Time for computing generalized forces (gF) = 0.001134 sec.
+  Time for optimizer (aSR) = 0.003643 sec.
+  Time for parameter update = 0.130115 sec.
+  Time for MPI barrier = 0.000044 sec.
+  Time for misc. (others) = 0.076527 sec.
+
+Delete external_control_opt.toml
+[memory] stage=optimize_post_loop, RSS_peak_max=0.41 GB
+
+Dump restart checkpoint file(s) to restart.h5.
+
+Program ends 2026-11-25 14:13:20

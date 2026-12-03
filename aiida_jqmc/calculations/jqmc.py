@@ -35,26 +35,74 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass
 
 import toml
 from aiida import orm
 from aiida.common import datastructures
 from aiida.engine import CalcJob
-from jqmc._twist_average import is_twist_average_input
+from aiida.engine.processes.calcjobs.calcjob import validate_calc_job
+from jqmc import is_twist_average_input
 from jqmc.jqmc_miscs import cli_parameters
+from jqmc.output_json import (
+    OUTPUT_FILENAME,
+    PER_RANK_LOG_PATTERN,
+    PER_RANK_OUTPUT_PATTERN,
+    PER_RANK_VERBOSITIES,
+    output_filename,
+    rank_log_filename,
+)
 
-from aiida_jqmc.tiling import is_tiled_hamiltonian
+__all__ = (
+    "JOB_TYPES",
+    "JobType",
+    "JqmcCalculation",
+    "chain_root",
+    "checkpoint_name",
+    "initial_hamiltonian",
+    "is_twist_run",
+    "last_hamiltonian_text",
+    "log_filename",
+    "results_filename",
+    "verbosity",
+)
 
-__all__ = ("JqmcCalculation",)
 
-JOB_TYPES = ("mcmc", "vmc", "lrdmc-bra", "lrdmc-tau")
+@dataclass(frozen=True)
+class JobType:
+    """What the plugin does differently for one jqmc job type (``control.job_type``)."""
+
+    #: Key of the job-type section holding the number of steps of a run, e.g. ``num_mcmc_steps``.
+    steps_key: str
+    #: Key of ``output_parameters`` holding the cumulative step counter of the checkpoint.
+    counter_key: str
+    #: Key of the job-type section holding the warmup steps that the counter counts but no estimate uses;
+    #: None for VMC, whose counter counts optimization steps.
+    warmup_key: str | None
+    #: The run writes ``hamiltonian_data_opt_step_*.h5`` (``output_hamiltonian``, ``output_hamiltonians``).
+    writes_hamiltonians: bool
+    #: The log prints one record per step, kept out of ``output_parameters`` (``aiida_jqmc.statistics.vmc_steps``).
+    has_step_series: bool
+    #: A twist-averaged run ends with its BZ-averaged result, ``output_parameters["twist_average"]``.
+    twist_average_result: bool
+
+
+_MEASUREMENT = {"writes_hamiltonians": False, "has_step_series": False, "twist_average_result": True}
+_LRDMC = JobType("num_mcmc_steps", "gfmc_counter", "num_gfmc_warmup_steps", **_MEASUREMENT)
+
+#: The jqmc job types and what the plugin does differently for each.
+JOB_TYPES = {
+    "mcmc": JobType("num_mcmc_steps", "mcmc_counter", "num_mcmc_warmup_steps", **_MEASUREMENT),
+    "vmc": JobType(
+        "num_opt_steps", "opt_step_counter", None, writes_hamiltonians=True, has_step_series=True, twist_average_result=False
+    ),
+    "lrdmc-bra": _LRDMC,
+    "lrdmc-tau": _LRDMC,
+}
 
 # ``control`` keys that wire files and wall time together. They are set by the
 # plugin and must not appear in the ``parameters`` input.
 RESERVED_CONTROL_KEYS = ("restart", "restart_chk", "hamiltonian_h5", "max_time")
-
-# Per-rank log files would hide the rank-0 stdout that the parser reads.
-ALLOWED_VERBOSITY = ("low", "high", "devel")
 
 
 def is_twist_average(hamiltonian: orm.SinglefileData) -> bool:
@@ -67,43 +115,34 @@ def is_twist_average(hamiltonian: orm.SinglefileData) -> bool:
         return is_twist_average_input(str(path))
 
 
+def chain_root(calc: orm.CalcJobNode) -> orm.CalcJobNode:
+    """The JqmcCalculation that started the restart chain of the JqmcCalculation ``calc``: the one given a
+    ``hamiltonian``. Every ``parent_folder`` is the ``remote_folder`` of a JqmcCalculation (the input validator
+    requires it)."""
+    while "parent_folder" in calc.inputs:
+        calc = calc.inputs.parent_folder.creator
+    return calc
+
+
+def initial_hamiltonian(inputs) -> orm.SinglefileData:
+    """The Hamiltonian a run starts from: its ``hamiltonian``, or that of the chain its ``parent_folder`` continues.
+
+    Args:
+        inputs: The inputs of a JqmcCalculation: ``node.inputs``, or the inputs given to launch one.
+    """
+    if "hamiltonian" in inputs:
+        return inputs["hamiltonian"]
+    return chain_root(inputs["parent_folder"].creator).inputs.hamiltonian
+
+
+def is_twist_run(inputs) -> bool:
+    """Whether a JqmcCalculation with ``inputs`` is twist-averaged: whether its :func:`initial_hamiltonian` is."""
+    return is_twist_average(initial_hamiltonian(inputs))
+
+
 def checkpoint_name(calc: orm.CalcJobNode) -> str:
-    """Checkpoint written by the JqmcCalculation ``calc``: a file, or a directory with one file per twist.
-
-    It follows from the inputs: the Hamiltonian of a new run, or the parent of a restart.
-    """
-    while "hamiltonian" not in calc.inputs:
-        parent = calc.inputs.parent_folder.creator if "parent_folder" in calc.inputs else None
-        if parent is None or parent.process_class is not JqmcCalculation:
-            return JqmcCalculation._CHECKPOINT_FILE
-        calc = parent
-    twist = is_twist_average(calc.inputs.hamiltonian)
-    return JqmcCalculation._TWIST_CHECKPOINT_DIR if twist else JqmcCalculation._CHECKPOINT_FILE
-
-
-def _tot_num_mpiprocs(computer: orm.Computer, resources: dict, withmpi: bool) -> int:
-    """Total number of MPI processes for the given scheduler resources."""
-    if not withmpi:
-        return 1
-    scheduler = computer.get_scheduler()
-    resources = dict(resources or {})
-    scheduler.preprocess_resources(resources, computer.get_default_mpiprocs_per_machine())
-    return scheduler.create_job_resource(**resources).get_tot_num_mpiprocs()
-
-
-def _num_walkers(calc: orm.CalcJobNode) -> int:
-    """Number of walkers stored in the checkpoint written by ``calc``.
-
-    A restart that omits ``number_of_walkers`` keeps the value of its checkpoint,
-    so follow the restart chain up to the job that set it.
-    """
-    control = calc.inputs.parameters.get_dict()["control"]
-    if "number_of_walkers" in control:
-        return control["number_of_walkers"]
-    parent = calc.inputs.parent_folder.creator if "parent_folder" in calc.inputs else None
-    if parent is not None and parent.process_class is JqmcCalculation:
-        return _num_walkers(parent)
-    return cli_parameters["control"]["number_of_walkers"]
+    """Checkpoint written by the JqmcCalculation ``calc``: a file, or a directory with one file per twist."""
+    return JqmcCalculation._TWIST_CHECKPOINT_DIR if is_twist_run(calc.inputs) else JqmcCalculation._CHECKPOINT_FILE
 
 
 def validate_parameters(value: orm.Dict, _) -> str | None:
@@ -114,122 +153,90 @@ def validate_parameters(value: orm.Dict, _) -> str | None:
         return "`parameters` must contain a `control` section."
     job_type = control.get("job_type")
     if job_type not in JOB_TYPES:
-        return f"`control.job_type` must be one of {JOB_TYPES}, got {job_type!r}."
+        return f"`control.job_type` must be one of {tuple(JOB_TYPES)}, got {job_type!r}."
     if not isinstance(params.get(job_type), dict):
         return f"`parameters` must contain a `{job_type}` section for job_type = {job_type!r}."
     reserved = sorted(set(control) & set(RESERVED_CONTROL_KEYS))
     if reserved:
         return f"`control` keys {reserved} are set by the plugin and must not be given."
-    verbosity = control.get("verbosity", "high")
-    if verbosity not in ALLOWED_VERBOSITY:
-        return f"`control.verbosity` must be one of {ALLOWED_VERBOSITY}, got {verbosity!r}."
     return None
 
 
-def default_max_time_margin(wall: int) -> int:
-    """10% of the wall time, clamped to [60, 1800] seconds."""
-    return min(max(int(0.1 * wall), 60), 1800)
+def verbosity(parameters) -> str:
+    """The ``control.verbosity`` jqmc runs with for the ``parameters`` of a JqmcCalculation: the given one, else
+    jqmc's default."""
+    return parameters["control"].get("verbosity", cli_parameters["control"]["verbosity"])
 
 
-def _validate_restart(value: dict) -> str | None:
-    """The checkpoint stores one group per MPI rank: a restart chain must keep its layout."""
-    parent_folder = value["parent_folder"]
-    code = value["code"]
-    if parent_folder.computer.uuid != code.computer.uuid:
-        return "`parent_folder` must be on the same computer as `code`."
+def results_filename(parameters) -> str:
+    """The file in which jqmc writes the results of a JqmcCalculation with ``parameters`` (an ``orm.Dict`` or a dict):
+    ``jqmc_output.jsonl``, or with a per-rank verbosity the file of MPI rank 0 (jqmc's ``output_filename``)."""
+    return output_filename(verbosity(parameters))
 
-    parent = parent_folder.creator
-    if parent is None or parent.process_class is not JqmcCalculation:
-        # Nothing to compare against, e.g. a RemoteData created by hand.
-        return None
 
-    parameters = value["parameters"].get_dict()
-    parent_parameters = parent.inputs.parameters.get_dict()
-    job_type = parameters["control"]["job_type"]
-    parent_job_type = parent_parameters["control"]["job_type"]
-    if parent_job_type != job_type:
-        return f"Cannot restart job_type = {job_type!r} from a {parent_job_type!r} checkpoint."
+def log_filename(parameters, stdout: str) -> str:
+    """The text log of MPI rank 0 of a JqmcCalculation with ``parameters`` whose stdout is ``stdout``: the stdout, or
+    with a per-rank verbosity that of jqmc's ``rank_log_filename(0)`` (the stdout stays empty)."""
+    if verbosity(parameters) in PER_RANK_VERBOSITIES:
+        return rank_log_filename(0)
+    return stdout
 
-    options = value.get("metadata", {}).get("options", {})
-    nprocs = _tot_num_mpiprocs(code.computer, options.get("resources"), options.get("withmpi", True))
-    parent_nprocs = _tot_num_mpiprocs(parent.computer, parent.get_option("resources"), parent.get_option("withmpi"))
-    if nprocs != parent_nprocs:
+
+def max_time_margin(wall: int, margin: int | None) -> int:
+    """Seconds between jqmc's ``max_time`` and the wall time ``wall``: the ``max_time_margin`` option ``margin``, or
+    when it is not given 10% of the wall time, clamped to [60, 1800] seconds."""
+    return min(max(int(0.1 * wall), 60), 1800) if margin is None else margin
+
+
+def jqmc_folder_error(folder: orm.RemoteData, port: str) -> str | None:
+    """Why ``folder``, given as ``port``, is not the ``remote_folder`` of a JqmcCalculation (None when it is)."""
+    creator = folder.creator
+    if creator is None or creator.process_class is not JqmcCalculation:
         return (
-            f"The number of MPI processes ({nprocs}) differs from the parent ({parent_nprocs}). "
-            "The checkpoint is stored per MPI rank."
-        )
-    num_walkers = parameters["control"].get("number_of_walkers")
-    if num_walkers is not None and num_walkers != _num_walkers(parent):
-        return f"number_of_walkers ({num_walkers}) differs from the parent ({_num_walkers(parent)})."
-    return None
-
-
-def _initial_hamiltonian(value: dict) -> orm.SinglefileData | None:
-    """Follow an AiiDA restart chain to the Hamiltonian that started it."""
-    if "hamiltonian" in value:
-        return value["hamiltonian"]
-    parent = value["parent_folder"].creator if "parent_folder" in value else None
-    while parent is not None and parent.process_class is JqmcCalculation:
-        if "hamiltonian" in parent.inputs:
-            return parent.inputs.hamiltonian
-        parent = parent.inputs.parent_folder.creator if "parent_folder" in parent.inputs else None
-    return None
-
-
-def _validate_tiled_vmc(value: dict) -> str | None:
-    parameters = value.get("parameters")
-    if parameters is None:
-        return None
-    parameters = parameters.get_dict()
-    if parameters["control"]["job_type"] != "vmc":
-        return None
-    vmc = parameters["vmc"]
-    frozen = ("opt_geminal", "opt_lambda_basis_exp", "opt_lambda_basis_coeff")
-    enabled = [name for name in frozen if vmc.get(name) is True]
-    if not enabled:
-        return None
-    hamiltonian = _initial_hamiltonian(value)
-    if hamiltonian is None:
-        return None
-    try:
-        with hamiltonian.as_path() as path:
-            tiled = is_tiled_hamiltonian(path)
-    except (OSError, KeyError, TypeError, ValueError):
-        # The main jQMC process remains responsible for diagnosing a malformed
-        # Hamiltonian. Do not replace that diagnostic during input validation.
-        return None
-    if tiled:
-        return (
-            f"Tiled Slater orbitals are frozen; set {enabled} to false. "
-            "J3 matrix, exponent and contraction-coefficient optimization remain independent and supported."
+            f"`{port}` must be the `remote_folder` of a JqmcCalculation: the plugin reads the job type, the "
+            "checkpoint layout and the step counter from the calculation that wrote it."
         )
     return None
 
 
-def validate_inputs(value: dict, _) -> str | None:
+def validate_inputs(value: dict, ctx) -> str | None:
     """Check how the run is started and wired, before anything is uploaded."""
-    has_hamiltonian = "hamiltonian" in value
-    has_parent = "parent_folder" in value
-    if has_hamiltonian == has_parent:
+    error = validate_calc_job(value, ctx)
+    if error is not None:
+        return error
+    if ("hamiltonian" in value) == ("parent_folder" in value):
         return "Exactly one of `hamiltonian` (new run) or `parent_folder` (restart) must be given."
 
-    options = value.get("metadata", {}).get("options", {})
+    options = value["metadata"]["options"]
     wall = options.get("max_wallclock_seconds")
-    margin = options.get("max_time_margin")
     if wall is None:
         return (
             "`metadata.options.max_wallclock_seconds` is required: jqmc's `max_time` is set from it, so that jqmc "
             "writes its checkpoint before the scheduler ends the job."
         )
-    margin = default_max_time_margin(wall) if margin is None else margin
+    margin = max_time_margin(wall, options.get("max_time_margin"))
     if wall <= margin:
         return f"max_wallclock_seconds ({wall}) must be larger than max_time_margin ({margin})."
 
-    if has_parent and "code" in value and "parameters" in value:
-        restart_error = _validate_restart(value)
-        if restart_error is not None:
-            return restart_error
-    return _validate_tiled_vmc(value)
+    if "parent_folder" in value:
+        return _validate_restart(value)
+    return None
+
+
+def _validate_restart(value: dict) -> str | None:
+    """The parent folder is the remote folder of a JqmcCalculation of the same job type on the computer of ``code``
+    (its checkpoint is linked or copied there)."""
+    parent_folder = value["parent_folder"]
+    error = jqmc_folder_error(parent_folder, "parent_folder")
+    if error is not None:
+        return error
+    if parent_folder.computer.uuid != value["code"].computer.uuid:
+        return "`parent_folder` must be on the same computer as `code`."
+    job_type = value["parameters"]["control"]["job_type"]
+    parent_job_type = parent_folder.creator.inputs.parameters["control"]["job_type"]
+    if parent_job_type != job_type:
+        return f"Cannot restart job_type = {job_type!r} from a {parent_job_type!r} checkpoint."
+    return None
 
 
 class JqmcCalculation(CalcJob):
@@ -239,19 +246,22 @@ class JqmcCalculation(CalcJob):
     parameter is taken verbatim from the ``parameters`` input.
 
     * New run: give ``hamiltonian`` (``hamiltonian_data.h5``).
-    * Restart: give ``parent_folder`` (the ``remote_folder`` of a previous
-      JqmcCalculation). The checkpoint is symlinked, ``control.restart`` is set,
+    * Restart: give ``parent_folder``, the ``remote_folder`` of a previous
+      JqmcCalculation (nothing else). The checkpoint is symlinked, ``control.restart`` is set,
       and the step counters stored in the checkpoint keep accumulating, i.e.
-      ``num_mcmc_steps`` / ``num_opt_steps`` are *additional* steps. The job type,
-      the number of MPI processes and the number of walkers must not change,
-      because the checkpoint is stored per MPI rank. Keys that jqmc restores
-      from the checkpoint ("frozen on restart") may be omitted.
+      ``num_mcmc_steps`` / ``num_opt_steps`` are *additional* steps. The job type
+      must not change; jqmc checks the rest (the number of MPI processes, the
+      keys it restores from the checkpoint, "frozen on restart", which may be omitted).
     * ``control.max_time`` is set to ``max_wallclock_seconds - max_time_margin``
       so that jqmc stops gracefully and writes its checkpoint before the
       scheduler kills the job; ``max_wallclock_seconds`` is therefore required.
-    * ``control.verbosity`` defaults to ``"high"``, so that ``output_parameters``
-      holds every diagnostic the parser knows (optimizer diagnostics, top
-      coordinates, block statistics, environment); give ``"low"`` to override.
+    * ``control.verbosity`` is passed as given (jqmc's default, ``"low"``, when it is
+      not); give ``"high"`` for the diagnostics jqmc prints only then (optimizer
+      diagnostics, top coordinates, block statistics). With a per-rank ``"mpi-*"``
+      level every MPI rank writes its own log and results file, and the stdout stays empty.
+    * The results are read from the JSON Lines file jqmc writes (:func:`results_filename`), never from the
+      text log. The job retrieves its stdout, ``jqmc_output.jsonl`` and the per-rank files
+      ``jqmc_output_mpirank_*.jsonl`` and ``log_jqmc_mpirank_*.log`` (those that were written).
     """
 
     _INPUT_FILE = "aiida.toml"
@@ -260,6 +270,9 @@ class JqmcCalculation(CalcJob):
     _CHECKPOINT_FILE = "restart.h5"
     _TWIST_CHECKPOINT_DIR = "restart_twists"
     _OPT_HAMILTONIAN_GLOB = "hamiltonian_data_opt_step_*.h5"
+    _LAST_HAMILTONIAN_DIR = "hamiltonian_data_opt_last"
+    # The results files and the per-rank logs jqmc may write.
+    _RESULT_FILES = (OUTPUT_FILENAME, PER_RANK_OUTPUT_PATTERN, PER_RANK_LOG_PATTERN)
 
     @classmethod
     def define(cls, spec):
@@ -277,7 +290,7 @@ class JqmcCalculation(CalcJob):
             "parent_folder",
             valid_type=orm.RemoteData,
             required=False,
-            help="Remote folder of a previous JqmcCalculation whose checkpoint is continued.",
+            help="The `remote_folder` of a previous JqmcCalculation whose checkpoint is continued.",
         )
         spec.input(
             "metadata.options.max_time_margin",
@@ -290,8 +303,9 @@ class JqmcCalculation(CalcJob):
             "metadata.options.all_hamiltonians",
             valid_type=bool,
             default=False,
-            help="VMC: also store every `hamiltonian_data_opt_step_*.h5` written (`output_hamiltonians`), "
-            "so that an earlier step can be chosen; by default only the last one is stored.",
+            help="VMC: retrieve and store every `hamiltonian_data_opt_step_*.h5` written (`output_hamiltonians`), "
+            "so that an earlier step can be chosen; by default only the last one is retrieved and stored. "
+            "Each file is fetched separately.",
         )
         spec.input(
             "metadata.options.retrieve_checkpoint",
@@ -300,13 +314,14 @@ class JqmcCalculation(CalcJob):
             help="Also retrieve the checkpoint into the repository. It stays in the remote folder anyway.",
         )
         spec.inputs.validator = validate_inputs
+        spec.inputs["code"].required = True
 
         spec.inputs["metadata"]["options"]["withmpi"].default = True
         spec.inputs["metadata"]["options"]["input_filename"].default = cls._INPUT_FILE
         spec.inputs["metadata"]["options"]["output_filename"].default = cls._OUTPUT_FILE
         spec.inputs["metadata"]["options"]["parser_name"].default = "jqmc.jqmc"
 
-        spec.output("output_parameters", valid_type=orm.Dict, help="Results and diagnostics parsed from the jqmc stdout.")
+        spec.output("output_parameters", valid_type=orm.Dict, help="Results and diagnostics jqmc wrote to its results file.")
         spec.output(
             "output_hamiltonian",
             valid_type=orm.SinglefileData,
@@ -318,20 +333,36 @@ class JqmcCalculation(CalcJob):
             valid_type=orm.SinglefileData,
             dynamic=True,
             required=False,
-            help="VMC with `all_hamiltonians`: every Hamiltonian written, as `step_<N>`.",
+            help="VMC: every Hamiltonian dump retrieved (all of them with `all_hamiltonians`, else the last one), as "
+            "`step_<N>` of the step jqmc recorded it in; stored whatever the exit status, so that a failed run can be "
+            "rolled back to an earlier step.",
         )
         spec.default_output_node = "output_parameters"
 
         spec.exit_code(301, "ERROR_OUTPUT_STDOUT_MISSING", message="The jqmc stdout file was not retrieved.")
         spec.exit_code(
             302,
-            "ERROR_OUTPUT_STDOUT_INCOMPLETE",
-            message="The jqmc stdout is incomplete (the run was killed or crashed before it ended).",
+            "ERROR_RUN_INCOMPLETE",
+            message="jqmc did not finish its run: its results file has no end record, so the run failed (it was "
+            "killed, or an MPI rank other than 0 stopped it); the cause is only in the job's stderr, which the plugin "
+            "does not parse: read the retrieved stdout and stderr.",
         )
         spec.exit_code(
             305,
             "ERROR_NOT_STARTED",
-            message="jqmc wrote nothing: it was not started (e.g. the MPI launch failed); see the scheduler stderr.",
+            message="jqmc printed nothing: it did not start (e.g. the MPI launch failed); read the retrieved stdout "
+            "and stderr.",
+        )
+        spec.exit_code(
+            306,
+            "ERROR_NO_RUN_RECORD",
+            message="jqmc printed its log but its results file holds no run record (e.g. the job was killed before "
+            "jqmc wrote it); read the retrieved stdout and stderr.",
+        )
+        spec.exit_code(
+            307,
+            "ERROR_OUTPUT_MALFORMED",
+            message="The results file is not the records of one jqmc run (e.g. two jobs ran in the job directory): {message}",
         )
         spec.exit_code(303, "ERROR_INVALID_INPUT", message="jqmc rejected the input: {message}")
         spec.exit_code(304, "ERROR_JQMC_EXCEPTION", message="jqmc raised an exception: {message}")
@@ -346,12 +377,9 @@ class JqmcCalculation(CalcJob):
         spec.exit_code(313, "ERROR_TWIST_RESULT_MISSING", message="A twist-averaged run ended without its BZ-averaged result.")
         spec.exit_code(320, "ERROR_NON_FINITE_RESULT", message="The final energy or variance is NaN or infinite.")
 
-    def _max_time(self) -> int | None:
+    def _max_time(self) -> int:
         wall = self.node.get_option("max_wallclock_seconds")
-        if wall is None:
-            return None
-        margin = self.node.get_option("max_time_margin")
-        return wall - (default_max_time_margin(wall) if margin is None else margin)
+        return wall - max_time_margin(wall, self.node.get_option("max_time_margin"))
 
     def prepare_for_submission(self, folder):
         """Write the TOML input and link the Hamiltonian or the parent checkpoint."""
@@ -366,11 +394,7 @@ class JqmcCalculation(CalcJob):
         control["restart"] = restart
         control["restart_chk"] = checkpoint
         control["hamiltonian_h5"] = self._HAMILTONIAN_FILE
-        # The parser and its schemas cover every field jqmc prints at "high"; "low" leaves them empty.
-        control.setdefault("verbosity", "high")
-        max_time = self._max_time()
-        if max_time is not None:
-            control["max_time"] = max_time
+        control["max_time"] = self._max_time()
 
         local_copy_list = []
         remote_symlink_list = []
@@ -384,17 +408,8 @@ class JqmcCalculation(CalcJob):
                 # jqmc selects the twist-averaged route from the Hamiltonian file, also on restart. Copy the one that
                 # started the chain: a link to the parent's (itself a link) would chain every job to every earlier
                 # folder, so cleaning one of them would break all later jobs.
-                initial = _initial_hamiltonian({"parent_folder": parent})
-                if initial is not None:
-                    local_copy_list.append((initial.uuid, initial.filename, self._HAMILTONIAN_FILE))
-                else:
-                    remote_symlink_list.append(
-                        (
-                            parent.computer.uuid,
-                            f"{parent.get_remote_path()}/{self._HAMILTONIAN_FILE}",
-                            self._HAMILTONIAN_FILE,
-                        )
-                    )
+                initial = initial_hamiltonian(self.inputs)
+                local_copy_list.append((initial.uuid, initial.filename, self._HAMILTONIAN_FILE))
             else:
                 # jqmc removes and rewrites `restart.h5`, which replaces the symlink and
                 # leaves the parent's checkpoint untouched.
@@ -412,7 +427,8 @@ class JqmcCalculation(CalcJob):
         codeinfo.stdout_name = self._OUTPUT_FILE
         codeinfo.withmpi = self.node.get_option("withmpi")
 
-        retrieve_list = [self._OUTPUT_FILE]
+        # Every file jqmc may write its results and logs to; a name or a pattern that matches nothing is skipped.
+        retrieve_list = [self._OUTPUT_FILE, *self._RESULT_FILES]
         if self.node.get_option("retrieve_checkpoint"):
             retrieve_list.append(checkpoint)
 
@@ -422,6 +438,26 @@ class JqmcCalculation(CalcJob):
         calcinfo.remote_symlink_list = remote_symlink_list
         calcinfo.remote_copy_list = remote_copy_list
         calcinfo.retrieve_list = retrieve_list
-        if control["job_type"] == "vmc":
-            calcinfo.retrieve_temporary_list = [self._OPT_HAMILTONIAN_GLOB]
+        if JOB_TYPES[control["job_type"]].writes_hamiltonians:
+            # The step of the last dump is not known before the run (jqmc may stop on max_time or fail), so the job
+            # script links it into a directory of its own, from which it is retrieved under its own name. Every step
+            # file is fetched only with `all_hamiltonians`.
+            calcinfo.append_text = last_hamiltonian_text(log_filename(parameters, self._OUTPUT_FILE))
+            every = self.node.get_option("all_hamiltonians")
+            last = f"{self._LAST_HAMILTONIAN_DIR}/{self._OPT_HAMILTONIAN_GLOB}"
+            calcinfo.retrieve_temporary_list = [self._OPT_HAMILTONIAN_GLOB if every else last]
         return calcinfo
+
+
+def last_hamiltonian_text(log: str) -> str:
+    """Job-script lines run after jqmc, also when it failed: link the last Hamiltonian jqmc reported in its text log
+    ``log`` (of MPI rank 0) under its own name into the directory ``hamiltonian_data_opt_last``, so that the default
+    retrieval fetches only that file. They link nothing when jqmc reported none."""
+    directory = JqmcCalculation._LAST_HAMILTONIAN_DIR
+    return (
+        "# Link the last Hamiltonian jqmc dumped into a directory of its own: by default only that file is retrieved.\n"
+        f"jqmc_last_hamiltonian=$(grep -o 'is dumped as an HDF5 file: [^ ]*\\.h5' {log} "
+        "| tail -n 1 | sed 's/^is dumped as an HDF5 file: //')\n"
+        'if [ -n "$jqmc_last_hamiltonian" ]; then '
+        f'mkdir -p {directory} && ln -sfn "../$jqmc_last_hamiltonian" "{directory}/$jqmc_last_hamiltonian"; fi'
+    )

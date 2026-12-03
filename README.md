@@ -34,8 +34,8 @@ after the first promotion; until then no coverage value is published.
   physical structure and sector metadata in provenance.
 - **Splits** long runs over scheduler jobs from checkpoints, resubmits
   interrupted jobs, and extends finished calculations; twist-averaged runs included.
-- **Reports** every number jqmc prints as structured `output_parameters`,
-  described by JSON Schemas, so that an AI agent or a script can take the
+- **Reports** the results jqmc writes to its results file as structured
+  `output_parameters` (and every VMC step record on demand), described by JSON Schemas, so that an AI agent or a script can take the
   scientific decisions (run lengths, error bars, convergence) itself.
 
 The plugin takes no scientific decision: every physical or statistical

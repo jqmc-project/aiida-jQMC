@@ -1,8 +1,15 @@
 """Parser for :class:`aiida_jqmc.calculations.jqmc.JqmcCalculation`.
 
-The log is parsed by ``jqmc.output_parser``. This module only maps its
-result onto AiiDA outputs and exit codes. It reports what jqmc printed and does
-not judge whether the values are physically sensible.
+jqmc writes its results as JSON Lines (``jqmc_output.jsonl``, or the file of MPI rank 0 with a per-rank
+verbosity); :func:`aiida_jqmc.statistics.read_job_results` reads the file of the job. This module maps the
+results onto AiiDA outputs and exit codes; it parses no text. It reports what jqmc wrote and does not judge
+whether the values are physically sensible.
+
+``output_parameters`` (a Dict, stored in the database) holds what workflows, queries
+and later calculations use: the results, counters, settings, warnings and the run's
+environment, and nothing that grows with the number of optimization steps. The results file
+is retrieved and stored, so every value it holds can be read again: the records of every
+optimization step are returned by :func:`aiida_jqmc.statistics.vmc_steps`.
 """
 
 # Copyright (C) 2024- Kosuke Nakano
@@ -45,22 +52,33 @@ import pathlib
 from aiida import orm
 from aiida.engine import ExitCode
 from aiida.parsers import Parser
-from jqmc._build_info import build_info
-from jqmc.output_parser import parse_jqmc_log, parse_last_exception
 
-from aiida_jqmc.calculations.jqmc import JqmcCalculation, checkpoint_name
+from aiida_jqmc.calculations.jqmc import (
+    JOB_TYPES,
+    JobType,
+    JqmcCalculation,
+    is_twist_run,
+    log_filename,
+    results_filename,
+)
+from aiida_jqmc.statistics import MalformedOutputError, NoRunRecordError, retrieved_job_results
 
-__all__ = ("JqmcParser", "add_plugin_fields", "finite_or_none", "parser_jqmc")
+__all__ = (
+    "JqmcParser",
+    "add_plugin_fields",
+    "finite_or_none",
+    "is_empty",
+    "output_parameters",
+    "without_step_series",
+)
 
-
-def _non_finite(results: dict) -> bool:
-    values = [results.get(key) for key in ("energy", "energy_error", "variance", "variance_error")]
-    return any(value is not None and not math.isfinite(value) for value in values)
+# The final results whose NaN or infinite value makes the run ERROR_NON_FINITE_RESULT.
+_FINAL_RESULTS = ("energy", "energy_error", "variance", "variance_error")
 
 
 def finite_or_none(value, path: str, replaced: list[str]):
     """``value`` with every NaN or infinite float replaced by None (AiiDA cannot store them); ``replaced`` collects
-    the paths, e.g. ``energy`` or ``steps.3.energy``."""
+    the paths, e.g. ``energy`` or ``last_step.energy``."""
     if isinstance(value, float) and not math.isfinite(value):
         replaced.append(path)
         return None
@@ -71,107 +89,147 @@ def finite_or_none(value, path: str, replaced: list[str]):
     return value
 
 
-def parser_jqmc(results: dict) -> dict:
-    """The jqmc whose output_parser read the log (on the AiiDA host), and a warning when it is not the jqmc that ran."""
-    info = build_info()
-    ran = results["environment"]["git_commit"]
-    if ran and info.git_commit != "unknown" and ran != info.git_commit:
-        results.setdefault("warnings", []).append(
-            f"The log was written by jqmc {ran} but parsed by jqmc {info.git_commit} (the AiiDA host's): "
-            "the parser and the restart policy come from the latter."
-        )
-    return {"jqmc_version": info.version, "git_commit": info.git_commit}
+def without_step_series(results: dict) -> dict:
+    """The results of a job type with a step series (VMC) without what grows with the number of steps: ``steps``
+    (one record per optimization step) is replaced by ``num_steps`` and ``last_step`` (the last record, or None), and
+    ``environment.memory`` keeps the entries printed before the first optimization step: every later ``[memory]``
+    line is also in the record of its step (the last step also takes those printed after the loop)."""
+    steps = results.pop("steps")
+    results["num_steps"] = len(steps)
+    results["last_step"] = steps[-1] if steps else None
+    memory = results["environment"]["memory"]
+    results["environment"]["memory"] = memory[: len(memory) - sum(len(step["memory"]) for step in steps)]
+    return results
 
 
 def add_plugin_fields(results: dict) -> dict:
-    """What the plugin adds to the dict of ``jqmc.output_parser``: ``parser_jqmc`` (with its warning) and
-    ``non_finite_values``, the NaN or infinite values replaced by None so that AiiDA can store the dict."""
-    results["parser_jqmc"] = parser_jqmc(results)
+    """What the plugin adds to results to store them as ``output_parameters``: ``non_finite_values``, the NaN or
+    infinite values replaced by None so that AiiDA can store the dict."""
     replaced: list[str] = []
     results = finite_or_none(results, "", replaced)
     results["non_finite_values"] = replaced
     return results
 
 
+def output_parameters(results: dict) -> dict:
+    """The ``output_parameters`` stored for the results of a job read by
+    :func:`aiida_jqmc.statistics.read_job_results`: without what grows with the run (:func:`without_step_series`,
+    for results with a step series: ``steps``, VMC) and with the plugin's fields (:func:`add_plugin_fields`).
+
+    A run that stopped before jqmc accepted its input (``job_type`` None) has no step series, whatever the job type
+    of its input."""
+    if "steps" in results:
+        results = without_step_series(results)
+    return add_plugin_fields(results)
+
+
+def is_empty(parser: Parser, name: str) -> bool:
+    """Whether the retrieved file ``name`` is missing or empty."""
+    repository = parser.retrieved.base.repository
+    if name not in repository.list_object_names():
+        return True
+    with repository.open(name, "rb") as handle:
+        return not handle.read(1)
+
+
 class JqmcParser(Parser):
-    """Turn the jqmc stdout into ``output_parameters`` (and ``output_hamiltonian`` for VMC)."""
+    """Turn the results file of jqmc into ``output_parameters`` (and for VMC ``output_hamiltonian`` and
+    ``output_hamiltonians``).
+
+    For VMC, ``output_parameters`` has ``num_steps`` and ``last_step`` instead of the records of every
+    optimization step; :func:`aiida_jqmc.statistics.vmc_steps` reads those from the retrieved results file.
+    Both are stored whatever the exit status, and so is every Hamiltonian dump retrieved: the caller can roll a
+    failed optimization back to an earlier step.
+    """
 
     def parse(self, retrieved_temporary_folder: str | None = None, **kwargs) -> ExitCode | None:
         """Parse the retrieved files."""
-        output_filename = self.node.get_option("output_filename")
-        try:
-            stdout = self.retrieved.base.repository.get_object_content(output_filename)
-        except FileNotFoundError:
+        stdout = self.node.get_option("output_filename")
+        if stdout not in self.retrieved.base.repository.list_object_names():
             return self.exit_codes.ERROR_OUTPUT_STDOUT_MISSING
-
-        job_type = self.node.inputs.parameters["control"]["job_type"]
-        results = parse_jqmc_log(stdout, job_type)
-
+        parameters = self.node.inputs.parameters
         try:
-            stderr = self.retrieved.base.repository.get_object_content(
-                self.node.get_option("scheduler_stderr") or "_scheduler-stderr.txt"
-            )
-        except FileNotFoundError:
-            stderr = ""
-        exception = parse_last_exception(stderr) or parse_last_exception(stdout)
-        if exception:
-            results["exception"] = exception
-        non_finite = _non_finite(results)
-        results = add_plugin_fields(results)
+            results = retrieved_job_results(self.retrieved, results_filename(parameters))
+        except NoRunRecordError:
+            return self._failure(None, None)
+        except MalformedOutputError as error:
+            return self.exit_codes.ERROR_OUTPUT_MALFORMED.format(message=str(error))
+
+        # The job type of the input: a run that fails before jqmc accepted it has none in its record.
+        job_type = JOB_TYPES[parameters["control"]["job_type"]]
+        # The Hamiltonian each VMC step dumped, by the step jqmc recorded it in (a step record is written once the
+        # step is over, so also a killed run lists the dumps of its completed steps).
+        dumps = {step["step"]: step["dumped_hamiltonian"] for step in results.get("steps", []) if step["dumped_hamiltonian"]}
+        results = output_parameters(results)
         self.out("output_parameters", orm.Dict(results))
+        stored = self._attach_hamiltonians(dumps, retrieved_temporary_folder)
 
         if not results["program_ended"]:
-            if exception is None:
-                # Keep the scheduler's verdict (e.g. ERROR_SCHEDULER_OUT_OF_WALLTIME), which
-                # is set on the node before the parser runs; returning None keeps it.
-                if self.node.exit_status is not None and self.node.exit_status > 0:
-                    return None
-                # Nothing at all on stdout: jqmc never ran, so resubmitting will not help.
-                if not stdout.strip():
-                    return self.exit_codes.ERROR_NOT_STARTED
-                return self.exit_codes.ERROR_OUTPUT_STDOUT_INCOMPLETE
-            # jqmc validates its input before any sampling starts.
-            started = any(results.get(key) is not None for key in ("mcmc_counter", "gfmc_counter", "opt_step_counter"))
-            if exception.startswith("ValueError") and not started:
-                return self.exit_codes.ERROR_INVALID_INPUT.format(message=exception)
-            return self.exit_codes.ERROR_JQMC_EXCEPTION.format(message=exception)
+            return self._failure(results, job_type)
 
-        if checkpoint_name(self.node) == JqmcCalculation._TWIST_CHECKPOINT_DIR:
+        if is_twist_run(self.node.inputs):
             # A twist-averaged run writes one checkpoint per twist and does not log it.
-            if results["stopped_by_max_time"]:
+            # A twist stopped on another rank is listed in incomplete_twists only.
+            if results["stopped_by_max_time"] or results["incomplete_twists"]:
                 return self.exit_codes.ERROR_TWIST_STOPPED_EARLY
-            if job_type != "vmc" and results["twist_average"] is None:
+            if job_type.twist_average_result and results["twist_average"] is None:
                 return self.exit_codes.ERROR_TWIST_RESULT_MISSING
         elif results["restart_checkpoint"] != JqmcCalculation._CHECKPOINT_FILE:
             return self.exit_codes.ERROR_NO_CHECKPOINT
 
-        if job_type == "vmc":
-            exit_code = self._attach_output_hamiltonian(results, retrieved_temporary_folder)
-            if exit_code is not None:
-                return exit_code
+        if job_type.writes_hamiltonians:
+            # The last dump is retrieved, every one with `all_hamiltonians`.
+            required = set(dumps) if self.node.get_option("all_hamiltonians") else {max(dumps, default=None)}
+            if not dumps or not required <= set(stored):
+                return self.exit_codes.ERROR_OUTPUT_HAMILTONIAN_MISSING
 
-        if non_finite:
+        if set(_FINAL_RESULTS) & set(results["non_finite_values"]):
             return self.exit_codes.ERROR_NON_FINITE_RESULT
 
         # jqmc ended and wrote its checkpoint: that is a success even when the scheduler reported a failure
         # afterwards (e.g. the wall time or an out-of-memory event during MPI/JAX teardown).
         return ExitCode(0)
 
-    def _attach_output_hamiltonian(self, results: dict, retrieved_temporary_folder: str | None) -> ExitCode | None:
-        """Store the Hamiltonian of the last optimization step as ``output_hamiltonian``."""
-        if not results["dumped_hamiltonians"]:
-            return self.exit_codes.ERROR_OUTPUT_HAMILTONIAN_MISSING
-        last = results["dumped_hamiltonians"][-1]
-        if retrieved_temporary_folder is None:
-            return self.exit_codes.ERROR_OUTPUT_HAMILTONIAN_MISSING
-        folder = pathlib.Path(retrieved_temporary_folder)
-        if not (folder / last).is_file():
-            return self.exit_codes.ERROR_OUTPUT_HAMILTONIAN_MISSING
-        self.out("output_hamiltonian", orm.SinglefileData(folder / last))
-        if self.node.get_option("all_hamiltonians"):
-            # A node has one creator link, so the last dump is stored again under its step.
-            for name in results["dumped_hamiltonians"]:
-                if (folder / name).is_file():
-                    step = name.rsplit("_", 1)[1].removesuffix(".h5")
-                    self.out(f"output_hamiltonians.step_{step}", orm.SinglefileData(folder / name))
-        return None
+    def _failure(self, results: dict | None, job_type: JobType | None) -> ExitCode | None:
+        """The exit code of a run of ``job_type`` that did not end: ``results`` are its stored ``output_parameters``,
+        None when the results file holds no run record (then ``job_type`` is not needed).
+
+        A run that reported an exception (its ``error`` record) fails with it: ``ERROR_INVALID_INPUT`` when the
+        exception stopped it before it sampled, i.e. before jqmc accepted its input (``job_type`` None: jqmc
+        writes a run of no job type for an error before the run starts) or before it counted a step (its counter is
+        None: jqmc validates its input before it samples), whatever the type of the exception; otherwise
+        ``ERROR_JQMC_EXCEPTION``. A run without one keeps the verdict the scheduler set on the node before the
+        parser ran (None, e.g. ``ERROR_SCHEDULER_OUT_OF_WALLTIME``); otherwise it is ``ERROR_NOT_STARTED`` when the
+        results file holds no run and the text log of MPI rank 0 (:func:`~aiida_jqmc.calculations.jqmc.log_filename`)
+        is missing or empty (jqmc printed nothing), ``ERROR_NO_RUN_RECORD`` when the results file holds no run but
+        jqmc printed its log, and ``ERROR_RUN_INCOMPLETE`` when the run has neither an end nor an error record.
+        """
+        exception = None if results is None else results["exception"]
+        if exception is not None:
+            if results["job_type"] is None or results[job_type.counter_key] is None:
+                return self.exit_codes.ERROR_INVALID_INPUT.format(message=exception)
+            return self.exit_codes.ERROR_JQMC_EXCEPTION.format(message=exception)
+        if self.node.exit_status:
+            return None
+        if results is None:
+            log = log_filename(self.node.inputs.parameters, self.node.get_option("output_filename"))
+            return self.exit_codes.ERROR_NOT_STARTED if is_empty(self, log) else self.exit_codes.ERROR_NO_RUN_RECORD
+        return self.exit_codes.ERROR_RUN_INCOMPLETE
+
+    def _attach_hamiltonians(self, dumps: dict[int, str], folder: str | None) -> list[int]:
+        """Store every Hamiltonian of ``dumps`` (step -> file name) retrieved into ``folder`` as
+        ``output_hamiltonians.step_<N>``, and the last dump, when it was retrieved, also as ``output_hamiltonian``
+        under its own name, whatever the exit status; return the steps stored.
+
+        By default only the last dump jqmc reported in its text log is retrieved (the job script links it into a
+        directory of its own), every dump with ``all_hamiltonians``. Which dump is good is not judged here.
+        """
+        paths = {step: pathlib.Path(folder, name) for step, name in dumps.items()}
+        stored = {step: path for step, path in paths.items() if path.is_file()}
+        for step, path in stored.items():
+            self.out(f"output_hamiltonians.step_{step}", orm.SinglefileData(path))
+        last = max(dumps, default=None)
+        if last in stored:
+            # A node has one creator link, so the last dump is stored again.
+            self.out("output_hamiltonian", orm.SinglefileData(stored[last]))
+        return list(stored)

@@ -86,4 +86,4 @@ jobs:
       - name: Check the installed plugin (entry points, input files, parser)
         run: |
           "$RUNNER_TEMP/user/bin/python" -I scripts/check_installed_aiida_jqmc.py --commit "$GITHUB_SHA" \
-            tests/data/H2_ecp_ccpvdz_jsd.h5 tests/data/mcmc.out
+            tests/data/H2_ecp_ccpvdz_jsd.h5 tests/data/jqmc/mcmc

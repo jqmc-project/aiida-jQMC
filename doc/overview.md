@@ -20,10 +20,10 @@ decisions belong to the caller, typically an AI agent or a person driving
 AiiDA through its Python API or `verdi`, who inspects `output_parameters` and
 then extends, restarts or abandons the calculation.
 
-The parser follows the same rule. It reports what jqmc printed
-(through `jqmc.output_parser`, which is part of jqmc) and flags only
-unambiguous breakage: a missing or truncated log, an exception, a missing
-checkpoint, a NaN or infinite energy.
+The parser follows the same rule. It reports what jqmc wrote to its results
+file (`jqmc_output.jsonl`, JSON Lines; it parses no text) and flags only
+unambiguous breakage: a missing run record, a run without its end, an
+exception, a missing checkpoint, a NaN or infinite energy.
 
 The plugin does not use the `jqmc_workflow` subpackage of jQMC.
 

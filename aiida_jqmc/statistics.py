@@ -45,22 +45,31 @@ from __future__ import annotations
 
 import itertools
 import math
+import pathlib
 
 from aiida import orm
+from jqmc.output_json import merge_run, read_runs
+
+from aiida_jqmc.calculations.jqmc import JOB_TYPES, results_filename
 
 __all__ = (
+    "MalformedOutputError",
+    "NoRunRecordError",
     "additional_steps_for_target_error",
     "crossing",
     "energy_slope",
     "error_of_error",
     "extrapolation_error_factor",
+    "job_results",
+    "join_vmc_steps",
+    "read_job_results",
+    "retrieved_job_results",
+    "run_jobs",
     "steps_to_target_error",
     "vmc_indicators",
     "vmc_sampling_steps_for_target_error",
+    "vmc_steps",
 )
-
-_COUNTERS = {"mcmc": "mcmc_counter", "lrdmc-bra": "gfmc_counter", "lrdmc-tau": "gfmc_counter"}
-_WARMUP = {"mcmc": "num_mcmc_warmup_steps", "lrdmc-bra": "num_gfmc_warmup_steps", "lrdmc-tau": "num_gfmc_warmup_steps"}
 
 
 def additional_steps_for_target_error(
@@ -89,23 +98,24 @@ def additional_steps_for_target_error(
 def steps_to_target_error(calculation: orm.ProcessNode, target_error: float) -> int:
     """Additional steps for a finished MCMC or LRDMC calculation (or its restart work chain).
 
-    The counter and the energy error come from ``output_parameters``, the warmup
-    from the input of the job (jqmc's default when not given). For a work chain
-    pass the work chain node: its outputs are those of the last job.
+    The counter and the energy error come from ``output_parameters`` of the last job (:func:`run_jobs`), the
+    warmup from its input (jqmc's default when not given): an MCMC or LRDMC continuation restores the whole
+    history of measurements, so the last job covers the whole run.
 
     Returns:
         int: Additional ``num_mcmc_steps`` to request when extending the calculation.
     """
     from jqmc.jqmc_miscs import cli_parameters
 
-    results = calculation.outputs.output_parameters.get_dict()
-    job_type = results["job_type"]
-    if job_type not in _COUNTERS:
-        raise ValueError(f"Only mcmc and lrdmc calculations have an energy error bar to target, got {job_type!r}.")
-    parameters = calculation.inputs.parameters if "parameters" in calculation.inputs else calculation.inputs.jqmc.parameters
-    section = parameters.get_dict().get(job_type, {})
-    warmup = section.get(_WARMUP[job_type], cli_parameters[job_type][_WARMUP[job_type]])
-    return additional_steps_for_target_error(results[_COUNTERS[job_type]], warmup, results["energy_error"], target_error)
+    job = run_jobs(calculation)[-1]
+    results = job.outputs.output_parameters
+    name = job.inputs.parameters["control"]["job_type"]
+    job_type = JOB_TYPES[name]
+    if job_type.warmup_key is None:
+        raise ValueError(f"Only mcmc and lrdmc calculations have an energy error bar to target, got {name!r}.")
+    section = job.inputs.parameters[name]
+    warmup = section.get(job_type.warmup_key, cli_parameters[name][job_type.warmup_key])
+    return additional_steps_for_target_error(results[job_type.counter_key], warmup, results["energy_error"], target_error)
 
 
 def vmc_sampling_steps_for_target_error(calculation: orm.ProcessNode, target_error: float) -> int:
@@ -117,10 +127,10 @@ def vmc_sampling_steps_for_target_error(calculation: orm.ProcessNode, target_err
     Returns:
         int: The total ``num_mcmc_steps`` (warmup included) to give each step.
     """
-    results = calculation.outputs.output_parameters.get_dict()
-    if results["job_type"] != "vmc" or not results["steps"]:
+    results = calculation.outputs.output_parameters
+    if not JOB_TYPES[results["job_type"]].has_step_series or results["last_step"] is None:
         raise ValueError("A finished VMC calculation with at least one optimization step is required.")
-    step = results["steps"][-1]
+    step = results["last_step"]
     # jqmc prints the sampling settings of every optimization step.
     steps = step["num_mcmc_steps"]
     warmup = step["num_mcmc_warmup_steps"]
@@ -130,20 +140,137 @@ def vmc_sampling_steps_for_target_error(calculation: orm.ProcessNode, target_err
 def energy_slope(energies: list[float], errors: list[float]) -> tuple[float, float]:
     """Weighted least-squares slope of the energy per optimization step, and its standard error.
 
-    Model ``E_k = a + b k`` with weights ``1 / sigma_k**2`` (non-positive errors take the
-    median positive error), as jqmc_workflow's plateau criterion uses it.
+    Model ``E_k = a + b k`` with weights ``1 / sigma_k**2``, as jqmc_workflow's plateau criterion uses it.
+
+    Raises:
+        ValueError: Fewer than two steps, or an error that is not finite and positive.
     """
     import numpy as np
 
     energy, sigma = np.asarray(energies, dtype=float), np.asarray(errors, dtype=float)
     if energy.size < 2:
         raise ValueError("At least two optimization steps are needed for a slope.")
-    positive = sigma[sigma > 0]
-    sigma = np.where(sigma > 0, sigma, float(np.median(positive)) if positive.size else 1.0)
+    if not (np.isfinite(sigma) & (sigma > 0)).all():
+        raise ValueError(f"Every energy error must be finite and positive, got {sigma.tolist()}.")
     w, k = 1.0 / sigma**2, np.arange(energy.size, dtype=float)
     s, sk, skk, se, ske = w.sum(), (w * k).sum(), (w * k * k).sum(), (w * energy).sum(), (w * k * energy).sum()
     delta = s * skk - sk**2
     return float((s * ske - sk * se) / delta), float(np.sqrt(s / delta))
+
+
+class NoRunRecordError(Exception):
+    """The results file of a jqmc job holds no run: it was not written, or is empty (jqmc stopped before it wrote the
+    run record)."""
+
+
+class MalformedOutputError(Exception):
+    """The machine-readable output of a job is not the records of one run: a line is not a record, or the file holds
+    the records of more than one run (e.g. two jobs ran in one job directory after a submission was repeated)."""
+
+
+def read_job_results(folder: str | pathlib.Path, filename: str) -> dict:
+    """The full results of one jqmc job, read from its results file ``filename`` in ``folder`` (e.g. a retrieved
+    folder).
+
+    The file holds the records of the job's run (jqmc's JSON Lines output); they are merged by jqmc's ``merge_run``.
+    Unlike ``output_parameters``, the results include what grows with the run (for VMC, ``steps``: one record per
+    optimization step), and the values are those jqmc wrote, NaN and infinity included. The key ``exception`` is
+    added: the exception of the run's ``error`` record (``"TypeName: message"``), or None when the run has none.
+
+    Args:
+        folder: The directory holding the files of the job.
+        filename: The name of the results file, :func:`aiida_jqmc.calculations.jqmc.results_filename`.
+
+    Raises:
+        NoRunRecordError: The file is missing or holds no record.
+        MalformedOutputError: A line of the file is not a record, or the file holds more than one run: a job
+            directory holds the records of one run only.
+    """
+    path = pathlib.Path(folder) / filename
+    if not path.is_file():
+        raise NoRunRecordError(f"{filename} was not written.")
+    try:
+        runs = read_runs(str(path))
+    except (ValueError, KeyError, TypeError) as error:
+        # jqmc's reader on a line that is not JSON (ValueError), not an object (TypeError) or has no `record` (KeyError).
+        raise MalformedOutputError(f"{filename} has a line that is not a record ({type(error).__name__}: {error}).") from error
+    if not runs:
+        raise NoRunRecordError(f"{filename} holds no record.")
+    if len(runs) > 1:
+        raise MalformedOutputError(f"{filename} holds {len(runs)} runs, but the directory of one jqmc job holds one.")
+    (records,) = runs
+    results = merge_run(records)
+    results["exception"] = records[-1]["exception"] if records[-1]["record"] == "error" else None
+    return results
+
+
+def retrieved_job_results(retrieved: orm.FolderData, filename: str) -> dict:
+    """:func:`read_job_results` of the results file ``filename`` of the retrieved folder ``retrieved``; only that file
+    is copied out of the repository."""
+    if filename not in retrieved.base.repository.list_object_names():
+        raise NoRunRecordError(f"{filename} was not retrieved.")
+    with retrieved.base.repository.as_path(filename) as path:
+        return read_job_results(path.parent, filename)
+
+
+def job_results(calculation: orm.CalcJobNode) -> dict:
+    """The full results of the JqmcCalculation ``calculation`` (also of one that failed: what jqmc wrote before it
+    stopped), read from its retrieved results file (:func:`read_job_results`)."""
+    return retrieved_job_results(calculation.outputs.retrieved, results_filename(calculation.inputs.parameters))
+
+
+def run_jobs(node: orm.ProcessNode) -> list[orm.CalcJobNode]:
+    """The jqmc jobs of one run, in the order they ran: a JqmcCalculation itself, or of a JqmcRestartWorkChain the
+    jobs that finished successfully and its last job when that one failed after jqmc started its run (its
+    ``output_parameters`` have a ``job_type``): the work chain stopped on it, and it continued the last successful
+    job (or started the run). An earlier failed job is not part of the run: the job resubmitted after it ran its
+    steps again.
+    """
+    if isinstance(node, orm.CalcJobNode):
+        return [node]
+    jobs = sorted((child for child in node.called if isinstance(child, orm.CalcJobNode)), key=lambda child: child.ctime)
+    run = [job for job in jobs if job.is_finished_ok]
+    if jobs and not jobs[-1].is_finished_ok and _started(jobs[-1]):
+        run.append(jobs[-1])
+    return run
+
+
+def _started(job: orm.CalcJobNode) -> bool:
+    """Whether jqmc started the run of the job ``job``: its ``output_parameters`` have a ``job_type``."""
+    return "output_parameters" in job.outputs and job.outputs.output_parameters["job_type"] is not None
+
+
+def join_vmc_steps(step_lists: list[list[dict]]) -> list[dict]:
+    """The step records of one VMC run from those of its jobs (oldest first), joined by step number: step numbers
+    are cumulative across restarts, and a step done again by a later job keeps the later record."""
+    steps: dict = {}
+    for records in step_lists:
+        for step in records:
+            steps[step["step"]] = step
+    return [steps[number] for number in sorted(steps)]
+
+
+def vmc_steps(node: orm.ProcessNode) -> list[dict]:
+    """The records of every optimization step of a VMC run, read from its retrieved results files.
+
+    ``output_parameters`` keeps only ``num_steps`` and ``last_step``; the retrieved files are stored with the
+    calculation, so the step series is read when it is needed (``steps`` of :func:`job_results`, one dict per
+    step, values as jqmc wrote them, NaN included).
+
+    Args:
+        node: A JqmcCalculation (also one that failed: the steps it recorded before it stopped), or a
+            JqmcRestartWorkChain: then the jobs of its run (:func:`run_jobs`), joined by step number
+            (:func:`join_vmc_steps`).
+
+    Returns:
+        list[dict]: The step records, ordered by step number.
+    """
+    step_lists = []
+    for job in run_jobs(node):
+        if not JOB_TYPES[job.inputs.parameters["control"]["job_type"]].has_step_series:
+            raise ValueError(f"{job.process_label}<{job.pk}> is not a VMC calculation.")
+        step_lists.append(job_results(job)["steps"])
+    return join_vmc_steps(step_lists)
 
 
 def vmc_indicators(calculations: list[orm.ProcessNode], window: int = 10) -> dict:
@@ -160,7 +287,7 @@ def vmc_indicators(calculations: list[orm.ProcessNode], window: int = 10) -> dic
     """
     steps = []
     for calculation in calculations:
-        steps.extend(calculation.outputs.output_parameters["steps"])
+        steps.extend(vmc_steps(calculation))
     steps = [step for step in steps if step["energy"] is not None][-window:]
     if not steps:
         raise ValueError("No optimization step with an energy.")

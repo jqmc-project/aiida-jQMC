@@ -40,8 +40,6 @@ from datetime import datetime
 # Make aiida_jqmc importable for autodoc without installing it.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-import aiida_jqmc
-
 
 def _schema_rows(schema: dict, path: str = "") -> list[str]:
     """One Markdown table row per property of *schema*, nested properties dotted."""
@@ -60,6 +58,8 @@ def _schema_rows(schema: dict, path: str = "") -> list[str]:
 
 def write_output_schema_page() -> None:
     """Render the output schemas of aiida_jqmc.schemas as doc/output_schema.md (not tracked)."""
+    from aiida_jqmc.calculations.jqmc import JOB_TYPES
+    from aiida_jqmc.calculations.tool import CONVERSION_COMMANDS
     from aiida_jqmc.schemas import output_parameters_schema, tool_commands_with_parameters, tool_output_parameters_schema
 
     header = "| field | type | unit | meaning |\n|---|---|---|---|"
@@ -73,11 +73,26 @@ def write_output_schema_page() -> None:
         "`[]` marks the entries of a list. A field whose line was not printed is `null`.",
         "",
     ]
-    for job_type in ("mcmc", "vmc", "lrdmc-bra", "lrdmc-tau"):
+    for job_type in JOB_TYPES:
         lines += [f"## JqmcCalculation: `{job_type}`", "", header, *_schema_rows(output_parameters_schema(job_type)), ""]
+    lines += [
+        "## JqmcCalculation: a run stopped before jqmc accepted its input (`job_type` null)",
+        "",
+        header,
+        *_schema_rows(output_parameters_schema(None)),
+        "",
+    ]
     for command in tool_commands_with_parameters():
         lines += [
             f"## JqmcToolCalculation: `{command}`",
+            "",
+            header,
+            *_schema_rows(tool_output_parameters_schema(command)),
+            "",
+        ]
+    for command in CONVERSION_COMMANDS:
+        lines += [
+            f"## JqmcToolCalculation: `{command}` with `orbital_selection`",
             "",
             header,
             *_schema_rows(tool_output_parameters_schema(command)),
@@ -121,7 +136,9 @@ exclude_patterns = ["_build", "README.md"]
 project = "aiida-jqmc"
 author = "Kosuke Nakano"
 copyright = f"{datetime.now().year}, {author}"
-release = aiida_jqmc.__version__
+# The release this manual describes, as jQMC's manual: a build from a branch
+# that follows a release tag (rc-gh-pages) would otherwise show a dev version.
+release = "0.1.0a2"
 version = ".".join(release.split(".")[:2])
 
 pygments_style = "sphinx"

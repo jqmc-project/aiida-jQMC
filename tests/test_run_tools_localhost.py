@@ -44,6 +44,8 @@ from aiida import orm
 from aiida.engine import run_get_node
 from aiida.plugins import CalculationFactory
 
+from aiida_jqmc.statistics import vmc_steps
+
 from .conftest import DATA_DIR, assert_complete, assert_tool_complete
 
 JqmcCalculation = CalculationFactory("jqmc.jqmc")
@@ -77,7 +79,7 @@ def test_trexio_and_hamiltonian_tools(jqmc_tool_code, jqmc_code, options):
     info = _tool(jqmc_tool_code, "trexio show-info", input_file=trexio)
     assert len(assert_tool_complete(info)["atoms"]) == 2
 
-    convert = _tool(jqmc_tool_code, "trexio convert-to", input_file=trexio, options={"-j2": 1.0, "-j3": "mo"})
+    convert = _tool(jqmc_tool_code, "trexio convert-to", input_file=trexio, options={"-j2": 1.0, "-j3": "ao"})
     assert_tool_complete(convert)
     hamiltonian = convert.outputs.output_hamiltonian
 
@@ -97,7 +99,10 @@ def test_trexio_and_hamiltonian_tools(jqmc_tool_code, jqmc_code, options):
         "vmc": {"num_mcmc_steps": 40, "num_mcmc_warmup_steps": 10, "num_mcmc_bin_blocks": 5, "num_opt_steps": 1},
     }
     node = _jqmc(jqmc_code, vmc, options, hamiltonian=jagp.outputs.output_hamiltonian)
-    assert len(assert_complete(node, "vmc")["steps"]) == 1
+    assert assert_complete(node, "vmc")["num_steps"] == 1
+    # without all_hamiltonians only the last dump is retrieved, through the link the job script makes
+    assert node.outputs.output_hamiltonian.filename == "hamiltonian_data_opt_step_1.h5"
+    assert list(node.outputs.output_hamiltonians) == ["step_1"]
 
 
 def test_tool_errors_are_reported(jqmc_tool_code):
@@ -115,9 +120,10 @@ def test_vmc_at_high_verbosity_keeps_every_dump(jqmc_code, jqmc_tool_code, hamil
         "vmc": {"num_mcmc_steps": 40, "num_mcmc_warmup_steps": 10, "num_mcmc_bin_blocks": 5, "num_opt_steps": 3},
     }
     node = _jqmc(jqmc_code, vmc, {**options, "all_hamiltonians": True}, hamiltonian=hamiltonian)
-    out = assert_complete(node, "vmc")
-    assert [step["step"] for step in out["steps"]] == [1, 2, 3]
-    for step in out["steps"]:
+    assert_complete(node, "vmc")
+    steps = vmc_steps(node)
+    assert [step["step"] for step in steps] == [1, 2, 3]
+    for step in steps:
         assert step["asr"] and step["diagnostics"] and step["top_coordinates"] and step["blocks"]
         assert (step["num_mcmc_steps"], step["num_mcmc_warmup_steps"], step["num_mcmc_bin_blocks"]) == (40, 10, 5)
     assert sorted(node.outputs.output_hamiltonians) == ["step_1", "step_2", "step_3"]

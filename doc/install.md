@@ -9,8 +9,8 @@
   profile (PostgreSQL or SQLite storage, and a message broker for `submit`)
 - [jqmc](https://pypi.org/project/jqmc/), installed by pip with the plugin (the
   supported versions are given by the `jqmc` dependency in `pyproject.toml`).
-  It is needed on the machine that runs AiiDA, because the parser uses
-  `jqmc.output_parser` and the restart logic reads jqmc's restart policy, and
+  It is needed on the machine that runs AiiDA, because the parser reads the
+  results files with jqmc's reader and the restart logic reads jqmc's restart policy, and
   on every computer that runs the calculations, which provides the `jqmc` and
   `jqmc-tool` executables.
 

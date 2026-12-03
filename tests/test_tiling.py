@@ -35,6 +35,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import subprocess
 
 import h5py
@@ -43,6 +44,7 @@ import pytest
 from aiida import orm
 from aiida.engine import run_get_node
 from aiida.plugins import CalculationFactory
+from jqmc.output_json import read_tool_records
 
 from aiida_jqmc.calculations.jqmc import is_twist_average
 from aiida_jqmc.tiling import inspect_tiled_hamiltonian
@@ -66,20 +68,22 @@ def _converter(executable: str, source: pathlib.Path, output: pathlib.Path, *sel
     if kind is not None:
         command.extend(["--kind", kind])
     command.extend(["--tiling", "2 1 1", *selection, "-j1", "0.5", "-j2", "0.7", "-j3", "ao-small", "-o", str(output)])
-    return subprocess.run(command, check=True, capture_output=True, text=True)
+    # jqmc-tool appends its record to jqmc_tool_output.jsonl in the working directory: that of the output.
+    return subprocess.run(command, check=True, capture_output=True, text=True, cwd=output.parent)
 
 
 @pytest.fixture(scope="module")
 def tiled_gamma_path(tmp_path_factory):
     output = tmp_path_factory.mktemp("tiling") / "gamma.h5"
-    completed = _converter(
+    _converter(
         which_or_skip("jqmc-tool"),
         TILING_DATA / "trexio" / "lithium_tiling_sectors.h5",
         output,
         "--supertwist",
         "0 0 0",
     )
-    return output, completed.stdout
+    (record,) = read_tool_records(output.parent / "jqmc_tool_output.jsonl")
+    return output, record
 
 
 @pytest.fixture(scope="module")
@@ -91,8 +95,9 @@ def tiled_twist_path(tmp_path_factory):
 
 
 def test_inspect_tiled_hamiltonian_uses_physical_supercell(tiled_gamma_path):
-    path, stdout = tiled_gamma_path
-    metadata, structure = inspect_tiled_hamiltonian(path, stdout=stdout)
+    path, record = tiled_gamma_path
+    build = {"version": record["environment"]["jqmc_version"], "git_commit": record["environment"]["git_commit"]}
+    metadata, structure = inspect_tiled_hamiltonian(path, build=build, source={}, requested={})
     assert metadata["tiling_matrix"] == [[2, 0, 0], [0, 1, 0], [0, 0, 1]]
     assert metadata["supertwists"] == [[0.0, 0.0, 0.0]]
     assert metadata["physical_system"] == {
@@ -102,27 +107,51 @@ def test_inspect_tiled_hamiltonian_uses_physical_supercell(tiled_gamma_path):
     }
     assert metadata["j3_basis"]["number_of_atoms"] == 4
     assert metadata["j3_basis"]["orbital_type"] == "AOs_sphe_pgto_data"
-    assert metadata["jqmc"]["git_commit"] != "unknown"
+    assert re.fullmatch(r"[0-9a-f]{40}", metadata["jqmc"]["git_commit"])
     assert len(structure.sites) == 4
     np.testing.assert_allclose(structure.cell_lengths, [7.02, 3.51, 3.51], atol=1.0e-10)
 
 
-@pytest.mark.parametrize("flag", ["opt_geminal", "opt_lambda_basis_exp", "opt_lambda_basis_coeff"])
-def test_tiled_vmc_rejects_slater_optimization(aiida_code_installed, aiida_localhost, tiled_gamma_path, flag):
-    code = aiida_code_installed(filepath_executable="/bin/true", computer=aiida_localhost, with_mpi=True)
-    hamiltonian = orm.SinglefileData(tiled_gamma_path[0])
+def test_tiled_vmc_slater_optimization_is_rejected_by_jqmc(jqmc_code, tiled_gamma_path):
+    """jqmc refuses to optimize the frozen tiled Slater orbitals; the plugin reports its exception."""
     parameters = {
-        "control": {"job_type": "vmc"},
-        "vmc": {"num_mcmc_steps": 1, "num_opt_steps": 1, flag: True},
+        "control": {"job_type": "vmc", "number_of_walkers": 2, "mcmc_seed": 1},
+        "vmc": {
+            "num_mcmc_steps": 40,
+            "num_mcmc_warmup_steps": 10,
+            "num_mcmc_bin_blocks": 5,
+            "num_opt_steps": 1,
+            "opt_geminal": True,
+        },
     }
-    with pytest.raises(ValueError, match="Tiled Slater orbitals are frozen"):
-        run_get_node(
-            JqmcCalculation,
-            code=code,
-            hamiltonian=hamiltonian,
-            parameters=orm.Dict(parameters),
-            metadata={"options": SERIAL_OPTIONS},
-        )
+    options = {**SERIAL_OPTIONS, "resources": {"num_machines": 1, "num_mpiprocs_per_machine": 1}}
+    _, node = run_get_node(
+        JqmcCalculation,
+        code=jqmc_code,
+        hamiltonian=orm.SinglefileData(tiled_gamma_path[0]),
+        parameters=orm.Dict(parameters),
+        metadata={"options": options},
+    )
+    assert node.exit_status in (
+        JqmcCalculation.exit_codes.ERROR_INVALID_INPUT.status,
+        JqmcCalculation.exit_codes.ERROR_JQMC_EXCEPTION.status,
+    ), (node.exit_status, node.exit_message)
+    assert "tiled orbital/geminal optimization is frozen" in node.exit_message
+
+
+def test_tiling_rules_are_reported_by_jqmc_tool(jqmc_tool_code):
+    """A tiling selection jqmc-tool rejects (here a supertwist with twist_average) ends with its message (313)."""
+    _, node = run_get_node(
+        JqmcToolCalculation,
+        code=jqmc_tool_code,
+        command=orm.Str("trexio convert-to"),
+        input_file=orm.SinglefileData(TILING_DATA / "trexio" / "lithium_tiling_sectors.h5"),
+        tiling=orm.List(list=[2, 1, 1]),
+        supertwist=orm.List(list=[0.0, 0.0, 0.0]),
+        twist_average=orm.Bool(True),
+    )
+    assert node.exit_status == JqmcToolCalculation.exit_codes.ERROR_TILING_CONVERSION_FAILED.status
+    assert "supertwist requires tiling and cannot be combined with twist-average" in node.exit_message
 
 
 def test_tiled_vmc_keeps_j3_optimization_available(aiida_code_installed, aiida_localhost, tiled_gamma_path):
@@ -193,8 +222,9 @@ def test_six_source_sector_routes(jqmc_tool_code, data_with_pseudopotentials, so
     assert metadata["sector_mode"] == mode
     assert metadata["number_of_sectors"] == sectors
     assert metadata["physical_system"]["number_of_atoms"] == len(node.outputs.physical_structure.sites) == 4
-    assert metadata["jqmc"]["version"] != "unknown"
-    assert metadata["jqmc"]["git_commit"] != "unknown"
+    # the jqmc-tool that converted, from the banner it printed (a combined ensemble file carries no build attributes)
+    assert metadata["jqmc"]["version"]
+    assert re.fullmatch(r"[0-9a-f]{40}", metadata["jqmc"]["git_commit"])
     if mode == "ensemble":
         np.testing.assert_allclose(metadata["normalized_sector_weights"], [0.2, 0.8])
 
@@ -256,7 +286,7 @@ def test_tiled_ensemble_vmc_keeps_the_ensemble(jqmc_tool_code, jqmc_code):
         parameters=orm.Dict(vmc),
         metadata={"options": options},
     )
-    assert len(assert_complete(node, "vmc")["steps"]) == 1
+    assert assert_complete(node, "vmc")["num_steps"] == 1
     assert is_twist_average(node.outputs.output_hamiltonian)
 
 
@@ -290,7 +320,8 @@ def test_tiled_sampling_reports_the_tiled_orbitals(request, jqmc_code, options, 
         if hamiltonian == "gamma"
         else request.getfixturevalue("tiled_twist_path")
     )
-    parameters = {"control": {"job_type": job_type, "number_of_walkers": 2, "mcmc_seed": 1}, job_type: section}
+    control = {"job_type": job_type, "number_of_walkers": 2, "mcmc_seed": 1, "verbosity": "high"}
+    parameters = {"control": control, job_type: section}
     _, node = run_get_node(
         JqmcCalculation,
         code=jqmc_code,

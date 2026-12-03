@@ -82,7 +82,7 @@ decisions to the caller: `aiida_jqmc.statistics` computes the numbers
   `electron_maxstep = 600`): with QE 7.6 the tutorial input did not converge in
   200 iterations.
 - Twist-averaged runs (jqmc-example09, jqmc-workflow-example04/06) need a wall time long
-  enough for one pass over the twists: a twist stopped on `max_time` ends with
+  enough for one pass over the twists: a twist stopped on `max_time` (or by the stop flag) ends with
   `ERROR_TWIST_STOPPED_EARLY`.
 - jqmc-workflow-example02 (GPU walker benchmark) needs a GPU node: request the
   GPUs as the computer's scheduler plugin expects them, e.g. with

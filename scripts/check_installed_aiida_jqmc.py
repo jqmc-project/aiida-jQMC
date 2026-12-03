@@ -4,7 +4,7 @@
 Run with ``python -I`` after installing a wheel, by public-build-distributions.yml
 and public-verify-index.yml::
 
-    python -I scripts/check_installed_aiida_jqmc.py tests/data/H2_ecp_ccpvdz_jsd.h5 tests/data/mcmc.out
+    python -I scripts/check_installed_aiida_jqmc.py tests/data/H2_ecp_ccpvdz_jsd.h5 tests/data/jqmc/mcmc
 
 - aiida_jqmc must be imported from the installation, not from this checkout, and
   report the version of its distribution and the full commit it was built from
@@ -14,8 +14,8 @@ and public-verify-index.yml::
 - ``verdi plugin list`` lists, and the AiiDA plugin factories load, every entry
   point of the distribution.
 - An MCMC JqmcCalculation writes its input files (a dry run: nothing is
-  submitted, no code is run), and the installed parser parses a recorded jqmc
-  MCMC log.
+  submitted, no code is run), and the installed parser reads the files of a
+  recorded jqmc MCMC run (its stdout and jqmc_output.jsonl).
 
 It checks that the shipped package works, not its numbers: the plugin is
 tested elsewhere.
@@ -118,7 +118,7 @@ def check_entry_points() -> None:
             print(f"{group} {entry.name} -> {entry.value}: OK")
 
 
-def check_calculation(hamiltonian: Path, log: Path, workdir: Path) -> None:
+def check_calculation(hamiltonian: Path, run: Path, workdir: Path) -> None:
     from aiida import orm
     from aiida.common.links import LinkType
     from aiida.engine import run_get_node
@@ -156,25 +156,29 @@ def check_calculation(hamiltonian: Path, log: Path, workdir: Path) -> None:
         calculation.set_option(name, value)
     parameters = orm.Dict({"control": {"job_type": "mcmc"}, "mcmc": {}}).store()
     calculation.base.links.add_incoming(parameters, link_type=LinkType.INPUT_CALC, link_label="parameters")
+    # A JqmcCalculation starts from a Hamiltonian or continues a chain that did.
+    started_from = orm.SinglefileData(hamiltonian).store()
+    calculation.base.links.add_incoming(started_from, link_type=LinkType.INPUT_CALC, link_label="hamiltonian")
     calculation.store()
     retrieved = orm.FolderData()
-    retrieved.base.repository.put_object_from_bytes(log.read_bytes(), "aiida.out")
+    for name in ("aiida.out", "jqmc_output.jsonl"):
+        retrieved.base.repository.put_object_from_bytes((run / name).read_bytes(), name)
     retrieved.base.links.add_incoming(calculation, link_type=LinkType.CREATE, link_label="retrieved")
     retrieved.store()
     results, parse = ParserFactory("jqmc.jqmc").parse_from_node(calculation, store_provenance=False)
     energy = results["output_parameters"].get_dict().get("energy") if "output_parameters" in results else None
     if parse.exit_status != 0 or energy is None or not math.isfinite(energy):
-        raise SystemExit(f"Parsing the recorded MCMC log failed: exit {parse.exit_status} {parse.exit_message}")
-    print("JqmcParser on a recorded MCMC log: OK")
+        raise SystemExit(f"Parsing the recorded MCMC run failed: exit {parse.exit_status} {parse.exit_message}")
+    print("JqmcParser on a recorded MCMC run: OK")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("hamiltonian", type=Path, help="a jQMC Hamiltonian (HDF5)")
-    parser.add_argument("mcmc_log", type=Path, help="a recorded jqmc MCMC log")
+    parser.add_argument("mcmc_run", type=Path, help="the directory of a recorded jqmc MCMC run (aiida.out, jqmc_output.jsonl)")
     parser.add_argument("--commit", default="", help="the full commit the distribution must have been built from")
     args = parser.parse_args()
-    hamiltonian, log = args.hamiltonian.resolve(), args.mcmc_log.resolve()
+    hamiltonian, run = args.hamiltonian.resolve(), args.mcmc_run.resolve()
     with tempfile.TemporaryDirectory(prefix="aiida-jqmc-installed-") as directory:
         workdir = Path(directory)
         # Before aiida is imported: the profile lives in the temporary directory only.
@@ -186,7 +190,7 @@ def main() -> int:
 
         load_profile()
         check_entry_points()
-        check_calculation(hamiltonian, log, workdir)
+        check_calculation(hamiltonian, run, workdir)
     return 0
 
 

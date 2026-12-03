@@ -13,14 +13,23 @@ as described in the jQMC manual. The plugin checks only its structure:
 
 - a `control` section with a `job_type` in `mcmc`, `vmc`, `lrdmc-bra`,
   `lrdmc-tau`, and the section of that job type;
-- `control.verbosity` is `low`, `high` or `devel` (other levels write one log
-  per MPI rank instead of the rank-0 stdout that the parser reads);
 - none of the `control` keys that the plugin sets itself: `restart`,
   `restart_chk`, `hamiltonian_h5`, `max_time`.
 
 All other values are written to the TOML file unchanged. jqmc validates them;
 an input it rejects ends the calculation with `ERROR_INVALID_INPUT` (303) and
-jqmc's message.
+jqmc's message: an error before its run samples, including the checks jqmc makes
+before its run starts (for example an invalid `tau` or `alat`, a missing
+required key, or a Hamiltonian file it cannot read). jqmc records such an error
+as a run with `job_type` null and its error record; its `output_parameters`
+holds what jqmc wrote before it stopped (the environment and the input).
+
+`control.verbosity` is passed as given; without it jqmc's default, `low`,
+applies. `high` prints (and writes to the results file) the optimizer details of
+every VMC step. With a per-rank level (`mpi-low`, `mpi-high`, `mpi-devel`) every
+MPI rank prints its own log `log_jqmc_mpirank_N.log` and writes its own results
+file `jqmc_output_mpirank_N.jsonl`, and the stdout stays empty; the plugin reads
+the results of rank 0 (see [Results files](#results-files)).
 
 ```python
 from aiida import orm
@@ -60,16 +69,21 @@ Exactly one of the two inputs is given:
   checkpoint keep accumulating, so `num_mcmc_steps` or `num_opt_steps` are the
   *additional* steps.
 
-A restart must keep what the checkpoint stores per MPI rank. The input
-validator rejects, before anything is uploaded,
+The plugin reads the job type, the checkpoint layout and the Hamiltonian that
+started the chain from the calculation that wrote the parent folder. The input
+validator therefore rejects, before anything is uploaded,
 
+- a `parent_folder` that is not the `remote_folder` of a `JqmcCalculation`
+  (e.g. a `RemoteData` made by hand for a run done outside AiiDA),
 - a parent on a different computer,
-- a different `job_type`,
-- a different total number of MPI processes,
-- an explicit `number_of_walkers` different from the one in the restart chain.
+- a different `job_type`.
 
-Keys that jqmc restores from the checkpoint ("frozen on restart") may be left
-out of a restart input; if given, jqmc requires them to be unchanged.
+jqmc checks the rest against the checkpoint when it starts: the number of MPI
+processes (the checkpoint is stored per MPI rank) and the keys it restores from
+the checkpoint ("frozen on restart", e.g. `number_of_walkers`). Such keys may
+be left out of a restart input; if given, jqmc requires them to be unchanged.
+Such a mismatch ends the calculation with `ERROR_INVALID_INPUT` (303) or
+`ERROR_JQMC_EXCEPTION` (304) and jqmc's message.
 
 ## Twist-averaged runs
 
@@ -84,8 +98,8 @@ the Hamiltonian that started the chain, from which jqmc selects the twist route.
 The results are in `output_parameters["twist_average"]` (E_TA, its error,
 `s_twist`, MPC and the per-twist table).
 
-jqmc applies `max_time` to each twist. A twist-averaged run that stops on
-`max_time` ends with `ERROR_TWIST_STOPPED_EARLY`, and the work chain does not
+jqmc applies `max_time` to each twist. A twist-averaged run in which a twist stops
+on `max_time` or by the stop flag ends with `ERROR_TWIST_STOPPED_EARLY`, and the work chain does not
 continue it: its BZ average is over incomplete twists, which
 `output_parameters["incomplete_twists"]` lists with the steps each one did. The caller either
 restarts it from its `remote_folder`, which skips the complete twists and
@@ -98,10 +112,10 @@ input the work chain started with (the Hamiltonian, or the given
 
 For a Hamiltonian made with the converter's `tiling` input, the determinant
 keeps frozen primitive-cell orbital blocks while every observable belongs to
-the physical supercell. Before a VMC submission, the plugin reads the
-Hamiltonian with jQMC and rejects a true value for any of
-`opt_geminal`, `opt_lambda_basis_exp` or `opt_lambda_basis_coeff`. It does not
-silently turn these flags off.
+the physical supercell. jqmc rejects a true value for any of
+`opt_geminal`, `opt_lambda_basis_exp` or `opt_lambda_basis_coeff`
+(`ERROR_JQMC_EXCEPTION` (304), with jqmc's message); the plugin passes the
+flags as given and never turns them off.
 
 J2, DTN and J3 are ordinary phase-free correlation factors on the physical
 supercell. The J3 basis is independent of the tiled Slater blocks: QE uses
@@ -147,9 +161,10 @@ Besides aiida-core's scheduler options (`resources`, `max_wallclock_seconds`,
   [Wall time and `max_time`](#wall-time-and-max_time)).
 
 `all_hamiltonians`
-: VMC: also store every `hamiltonian_data_opt_step_*.h5` written, as
-  `output_hamiltonians` (default `False`: only the last one, as
-  `output_hamiltonian`).
+: VMC: retrieve and store every `hamiltonian_data_opt_step_*.h5` written, as
+  `output_hamiltonians` (default `False`: only the last one is retrieved; the
+  others stay in the `remote_folder`). Each file is fetched separately over
+  the transport, so choose `wf_dump_freq` for the number of steps you keep.
 
 `retrieve_checkpoint`
 : Also retrieve the checkpoint into the repository (default `False`). It
@@ -163,33 +178,82 @@ Besides aiida-core's scheduler options (`resources`, `max_wallclock_seconds`,
 
 `withmpi` defaults to `True`.
 
+## Results files
+
+jqmc writes the values of its results as data, besides its text log: JSON Lines
+records (`run`, one `step` per VMC optimization step, and `end`, or `error` when an
+exception stops the run), at full precision. The plugin reads only this file; it
+parses no text. The file is chosen from the effective `control.verbosity`
+({func}`~aiida_jqmc.calculations.jqmc.results_filename`, which calls jqmc's
+`output_filename`): `jqmc_output.jsonl`, or with a per-rank verbosity
+`jqmc_output_mpirank_0.jsonl`.
+
+Every job retrieves, whatever its verbosity, its stdout `aiida.out`,
+`jqmc_output.jsonl`, `jqmc_output_mpirank_*.jsonl` and `log_jqmc_mpirank_*.log`
+(jqmc's `PER_RANK_OUTPUT_PATTERN` and `PER_RANK_LOG_PATTERN`; those that were
+written). Each job runs in a new directory (a restart links or
+copies only the checkpoint), so its results file holds the records of that job's
+run only; a file with more than one run is an error.
+
+{func}`aiida_jqmc.statistics.job_results` reads the full results of a
+calculation again from its retrieved file (with the records of every VMC step),
+and {func}`aiida_jqmc.statistics.read_job_results` those of a directory. The
+files are retrieved and stored whatever the exit status: a run that failed
+keeps the records it wrote before it stopped.
+
 ## Outputs
 
 `output_parameters`
-: Every number the jqmc stdout prints, structured by
-  `jqmc.output_parser.parse_jqmc_log`: the results (energy, variance,
-  MPC, forces, stress, twist averages), the counters, the sampling and timing
-  diagnostics, every VMC optimization step, the input as applied (explicit,
-  defaulted and restored from the checkpoint), the software and precision
-  environment and the system summary, plus `exception` when jqmc raised one.
-  Keys whose line was not printed are present with value `None`.
-  `unparsed_numeric_lines` lists any printed number that is not structured;
-  it is empty for the logs the tests cover. The fields, their types and units
-  are in the {doc}`output_schema`.
+: The fields of the job's run in its results file (the run record updated with
+  the end or error record): the results (energy, variance, MPC, forces,
+  stress, twist averages), the counters, the sampling and timing diagnostics,
+  the input as applied (explicit, defaulted and restored from the checkpoint),
+  the software and precision environment and the system summary, and
+  `exception`, the exception of the run's error record (`None` when it has
+  none). Keys whose line was not printed are present with value `None` (or
+  empty). VMC stores `num_steps` and `last_step` instead of every step; NaN and
+  infinite values are stored as `None` and listed in `non_finite_values`. The
+  fields, their types and units are in the {doc}`output_schema`.
 
-  For VMC, `control.verbosity = "high"` prints the optimizer details of every
+  For VMC, `control.verbosity = "high"` writes the optimizer details of every
   step (aSR gammas, the SR solve, the coordinates with the largest
-  signal-to-noise, per-block forces and updates), all of which are extracted;
-  the default `"low"` gives the energy, the maximum force and the timings.
+  signal-to-noise, per-block forces and updates); the default `"low"` gives
+  the energy, the maximum force and the timings.
+
+  A run without a run record has no `output_parameters`.
 
 `output_hamiltonian`
-: VMC only: the last `hamiltonian_data_opt_step_*.h5` written. It can be given
-  directly as the `hamiltonian` of a following LRDMC calculation.
+: VMC only: the last `hamiltonian_data_opt_step_*.h5` written, under that
+  name, when it was retrieved. It can be given directly as the `hamiltonian`
+  of a following LRDMC calculation. After jqmc ends or fails, the job script
+  links the last dump that the text log of MPI rank 0 reports into the
+  directory `hamiltonian_data_opt_last`, under its own name; by default only
+  that file is retrieved.
 
 `output_hamiltonians`
-: VMC with `all_hamiltonians = True`: every Hamiltonian written, one per
-  dumped optimization step, as `output_hamiltonians.step_<N>`. The last one is
-  also `output_hamiltonian`.
+: VMC only: every Hamiltonian dump retrieved, as `output_hamiltonians.step_<N>`,
+  where `<N>` is the step whose step record (`dumped_hamiltonian`) names the
+  file: every dump with `all_hamiltonians = True`, the last one otherwise.
+  The last one is also `output_hamiltonian`.
+
+The output Hamiltonians, like `output_parameters` and the retrieved results
+file, are stored whatever the exit status. A VMC optimization that failed (for
+example diverged until jqmc rejected a parameter, `ERROR_JQMC_EXCEPTION`, or
+was killed, `ERROR_RUN_INCOMPLETE`) can therefore be rolled back: the energies
+of its steps are in {func}`aiida_jqmc.statistics.vmc_steps`, and the dumps of
+its steps in `output_hamiltonians`. The plugin does not judge which step is
+good; the caller chooses it. A killed run lists the dumps of the steps whose
+record it wrote, i.e. of its completed steps.
+
+```python
+from aiida_jqmc.statistics import vmc_steps
+
+# node: the failed JqmcCalculation (or its JqmcRestartWorkChain)
+energies = {step["step"]: (step["energy"], step["energy_error"]) for step in vmc_steps(node)}
+dumps = {int(key.removeprefix("step_")): hamiltonian for key, hamiltonian in node.outputs.output_hamiltonians.items()}
+# The caller picks a step from `energies`, e.g. the last dump before the energies it judges diverged, and
+# gives `dumps[step]` as the `hamiltonian` of a new run.
+```
 
 `remote_folder`
 : The working directory, which holds the checkpoint. It is the
@@ -204,19 +268,29 @@ result is physically sensible.
 | status | label | meaning | worth resubmitting? |
 |---|---|---|---|
 | 301 | `ERROR_OUTPUT_STDOUT_MISSING` | the stdout was not retrieved | — |
-| 302 | `ERROR_OUTPUT_STDOUT_INCOMPLETE` | jqmc did not end and raised nothing (killed, node failure) | yes |
-| 303 | `ERROR_INVALID_INPUT` | jqmc rejected the input before sampling | no |
-| 304 | `ERROR_JQMC_EXCEPTION` | jqmc raised an exception | no |
-| 305 | `ERROR_NOT_STARTED` | jqmc wrote nothing (e.g. the MPI launch failed) | no |
+| 302 | `ERROR_RUN_INCOMPLETE` | the run has no end record, so it failed (killed, or stopped by an MPI rank other than 0); the cause is only in the job's stderr | yes |
+| 303 | `ERROR_INVALID_INPUT` | jqmc stopped with an exception before sampling (its error record, of any exception type), e.g. a value it rejects or a missing required key; also before it accepted its input (`job_type` null) | no |
+| 304 | `ERROR_JQMC_EXCEPTION` | jqmc raised an exception (its error record) | no |
+| 305 | `ERROR_NOT_STARTED` | no run record, and the log of MPI rank 0 is missing or empty: jqmc did not start (e.g. the MPI launch failed) | no |
+| 306 | `ERROR_NO_RUN_RECORD` | no run record, but jqmc printed its log: the job was stopped before jqmc wrote its run record (e.g. killed), or failed before jqmc read its input | once |
+| 307 | `ERROR_OUTPUT_MALFORMED` | the results file is not the records of one run: it holds more than one run (e.g. a repeated submission ran two jobs in the job directory), or a line that is not a record | no |
 | 310 | `ERROR_NO_CHECKPOINT` | jqmc ended without reporting its checkpoint | no |
 | 311 | `ERROR_OUTPUT_HAMILTONIAN_MISSING` | VMC: the optimized Hamiltonian was not retrieved | no |
-| 312 | `ERROR_TWIST_STOPPED_EARLY` | a twist-averaged run stopped on `max_time` (see [twist-averaged runs](#twist-averaged-runs)) | no |
+| 312 | `ERROR_TWIST_STOPPED_EARLY` | a twist-averaged run left twists incomplete, stopped on `max_time` or by the stop flag (see [twist-averaged runs](#twist-averaged-runs)) | no |
 | 313 | `ERROR_TWIST_RESULT_MISSING` | a twist-averaged run ended without its BZ-averaged result | no |
 | 320 | `ERROR_NON_FINITE_RESULT` | the final energy or variance is NaN or infinite | no |
 
 When the scheduler has already set a verdict, e.g.
 `ERROR_SCHEDULER_OUT_OF_WALLTIME` (120) for a job killed at its wall time, and
-jqmc did not end, the parser keeps that verdict.
+the run has neither an end nor an error record, the parser keeps that verdict.
+
+The messages of 302, 305 and 306 point to the retrieved stdout and stderr: the
+plugin shows them as text and never parses them. jqmc records an exception raised
+on MPI rank 0 (and, with a per-rank verbosity, on the rank that raised it) as the
+error record. An exception on another rank is not recorded: the MPI job is
+aborted, the results file ends without an end record, and the run ends with
+`ERROR_RUN_INCOMPLETE` (302). A run without an end record failed, and its cause
+is only in the job's stderr.
 
 ## Specification
 

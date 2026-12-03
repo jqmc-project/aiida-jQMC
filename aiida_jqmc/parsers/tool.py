@@ -1,7 +1,9 @@
 """Parser for :class:`aiida_jqmc.calculations.tool.JqmcToolCalculation`.
 
-The stdout is parsed by ``jqmc.output_parser``. As for jqmc itself, the
-parser reports what jqmc-tool printed and does not judge the values.
+Every command the plugin runs appends one record to ``jqmc_tool_output.jsonl`` when it ends (``result`` or
+``error``); the parser requires that record and parses no text, except the orbital-selection warnings of a
+conversion, which jqmc-tool only logs. As for jqmc itself, the parser reports what jqmc-tool wrote and does
+not judge the values.
 """
 
 # Copyright (C) 2024- Kosuke Nakano
@@ -41,151 +43,197 @@ from __future__ import annotations
 from aiida import orm
 from aiida.engine import ExitCode
 from aiida.parsers import Parser
-from jqmc.output_parser import (
-    parse_environment,
-    parse_last_exception,
-    parse_lrdmc_extrapolation,
-    parse_system_info,
-    parse_tool_energy,
-    parse_tool_force,
-)
+from jqmc.output_json import TOOL_OUTPUT_FILENAME, read_tool_records
 
-from aiida_jqmc.calculations.tool import SUBCOMMANDS, JqmcToolCalculation
-from aiida_jqmc.parsers.jqmc import add_plugin_fields
+from aiida_jqmc.calculations.tool import OUTPUT_FILES, SUBCOMMANDS, JqmcToolCalculation
+from aiida_jqmc.parsers.jqmc import add_plugin_fields, is_empty
+from aiida_jqmc.statistics import MalformedOutputError
 from aiida_jqmc.tiling import inspect_tiled_hamiltonian
 
-__all__ = ("JqmcToolParser", "add_tool_fields")
+__all__ = ("JqmcToolParser", "add_tool_fields", "parse_orbital_selection", "record_fields")
 
 
-def add_tool_fields(results: dict, stderr: str) -> dict:
-    """What the plugin adds to a jqmc-tool result: ``environment`` (the version and git commit jqmc-tool prints on
-    stderr for every subcommand), ``warnings`` (the plugin's) and the fields of
+# Keys of a record that describe the invocation rather than its result.
+_INVOCATION_KEYS = ("record", "command", "arguments", "environment", "exception", "type", "message")
+
+
+def add_tool_fields(results: dict, record: dict) -> dict:
+    """``results`` with what the plugin adds from the ``record`` of the invocation: ``exception`` (of an ``error``
+    record, else None), ``environment`` (the version and git commit of the jqmc-tool that ran) and the fields of
     :func:`~aiida_jqmc.parsers.jqmc.add_plugin_fields`."""
-    environment = parse_environment(stderr)
-    results["environment"] = {key: environment.get(key) for key in ("jqmc_version", "git_commit")}
-    results["warnings"] = []
+    results["exception"] = record["exception"] if record["record"] == "error" else None
+    results["environment"] = {key: record["environment"][key] for key in ("jqmc_version", "git_commit")}
     return add_plugin_fields(results)
 
 
-# result -> (stdout parser, key that must be found for the run to count as done)
-_PARSERS = {
-    "energy": (parse_tool_energy, "energy"),
-    "force": (parse_tool_force, "atomic_forces"),
-    "extrapolation": (parse_lrdmc_extrapolation, "extrapolated_energy"),
-    "info": (parse_system_info, "atoms"),
-}
-# result -> (output file, output port)
-_FILES = {
-    "hamiltonian": (JqmcToolCalculation._HAMILTONIAN_FILE, "output_hamiltonian"),
-    "structure": (JqmcToolCalculation._STRUCTURE_FILE, "output_structure"),
+def record_fields(record: dict) -> dict:
+    """The result fields of a record."""
+    return {key: value for key, value in record.items() if key not in _INVOCATION_KEYS}
+
+
+# result -> the field that must be filled for the command to count as done
+_REQUIRED = {"energy": "energy", "force": "atomic_forces", "extrapolation": "extrapolated_energy", "info": "atoms"}
+
+
+# The warnings jQMC's converter logs for orbital_selection='occupation': output field -> text in the line.
+_SELECTION_WARNING_PREFIX = "orbital_selection='occupation': "
+_SELECTION_WARNINGS = {
+    "selected_not_fully_occupied": ": selected source bands with occupation below ",
+    "fully_occupied_not_selected": " are not selected: ",
+    "equal_occupations_split": ": the selection boundary separates source bands with the same clipped occupation ",
 }
 
 
-def _tiling_requested(node) -> bool:
-    return "tiling" in node.inputs
+def parse_orbital_selection(value: str, log: str) -> dict:
+    """The ``orbital_selection`` field of a conversion: *value* and, per warning, whether jQMC logged it and its lines."""
+    lines = [line.strip() for line in log.splitlines() if line.strip().startswith(_SELECTION_WARNING_PREFIX)]
+    result: dict = {"value": value}
+    for name, text in _SELECTION_WARNINGS.items():
+        messages = [line for line in lines if text in line]
+        result[name] = {"emitted": bool(messages), "messages": messages}
+    return result
+
+
+def _option_value(options: dict, names: tuple[str, ...]):
+    """The value jqmc-tool reads for the option spelled ``names``: the last one on the command line, or None."""
+    values = [value for key, value in options.items() if key in names]
+    return values[-1] if values else None
 
 
 def _source_provenance(node) -> dict:
+    """The command, the code and the inputs of a conversion (one of input_file, input_folder or parent_folders)."""
     source = {"command": node.inputs.command.value, "code_uuid": node.inputs.code.uuid}
     if "input_file" in node.inputs:
         source["input_uuid"] = node.inputs.input_file.uuid
     elif "input_folder" in node.inputs:
         source["input_uuid"] = node.inputs.input_folder.uuid
-    elif "parent_folders" in node.inputs:
+    else:
         source["input_uuids"] = {key: value.uuid for key, value in node.inputs.parent_folders.items()}
     return source
 
 
 def _requested_selection(node) -> dict:
+    """The tiling inputs of a conversion as given (None for an input not given)."""
     options = node.inputs.options.get_dict() if "options" in node.inputs else {}
-    tiling = node.inputs.tiling.get_list() if "tiling" in node.inputs else None
-    supertwist = node.inputs.supertwist.get_list() if "supertwist" in node.inputs else None
-    twist_average = "twist_average" in node.inputs and node.inputs.twist_average.value
-    representation = options.get("--kind", options.get("-k"))
     return {
-        "tiling": tiling,
-        "supertwist": supertwist,
-        "twist_average": twist_average,
-        "representation": representation,
+        "tiling": node.inputs.tiling.get_list(),
+        "supertwist": node.inputs.supertwist.get_list() if "supertwist" in node.inputs else None,
+        "twist_average": "twist_average" in node.inputs and node.inputs.twist_average.value,
+        "representation": _option_value(options, ("-k", "--kind")),
+        "orbital_selection": node.inputs.orbital_selection.value if "orbital_selection" in node.inputs else None,
     }
 
 
 class JqmcToolParser(Parser):
-    """Turn the jqmc-tool stdout into ``output_parameters`` or ``output_hamiltonian``."""
+    """Turn the record of a jqmc-tool command into ``output_parameters``, or store the file it wrote."""
 
     def parse(self, **kwargs) -> ExitCode | None:
         """Parse the retrieved files."""
-        try:
-            stdout = self.retrieved.base.repository.get_object_content(self.node.get_option("output_filename"))
-        except FileNotFoundError:
+        stdout = self.node.get_option("output_filename")
+        repository = self.retrieved.base.repository
+        if stdout not in repository.list_object_names():
             return self.exit_codes.ERROR_OUTPUT_STDOUT_MISSING
-        try:
-            stderr = self.retrieved.base.repository.get_object_content(
-                self.node.get_option("scheduler_stderr") or "_scheduler-stderr.txt"
-            )
-        except FileNotFoundError:
-            stderr = ""
 
-        result = SUBCOMMANDS[self.node.inputs.command.value]["result"]
-        exception = parse_last_exception(stderr) or parse_last_exception(stdout)
-        retrieved = self.retrieved.base.repository.list_object_names()
+        command = self.node.inputs.command.value
+        result = SUBCOMMANDS[command]["result"]
+        retrieved = repository.list_object_names()
 
         graphs = [name for name in retrieved if name.startswith(f"{JqmcToolCalculation._GRAPH_STEM}.")]
         if graphs:
-            with self.retrieved.base.repository.open(graphs[0], "rb") as handle:
+            with repository.open(graphs[0], "rb") as handle:
                 self.out("output_graph", orm.SinglefileData(handle, filename=graphs[0]))
 
-        if result in _FILES:
-            name, port = _FILES[result]
-            if exception is not None:
-                # jqmc-tool writes the file in place: after an exception it may be partial or unvalidated.
-                return self._failure(stdout, exception, f"{name} was written but jqmc-tool reported an error")
-            if name in retrieved:
-                with self.retrieved.base.repository.open(name, "rb") as handle:
-                    output = orm.SinglefileData(handle, filename=name)
-                if result == "hamiltonian" and _tiling_requested(self.node):
-                    try:
-                        with output.as_path() as path:
-                            metadata, structure = inspect_tiled_hamiltonian(
-                                path,
-                                stdout=f"{stdout}\n{stderr}",
-                                source=_source_provenance(self.node),
-                                requested=_requested_selection(self.node),
-                            )
-                    except Exception as exception:
-                        # As after an exception: a Hamiltonian that failed the check is not an output.
-                        return self.exit_codes.ERROR_TILING_OUTPUT_INVALID.format(message=str(exception))
-                    self.out("conversion_metadata", orm.Dict(metadata))
-                    self.out("physical_structure", structure)
-                self.out(port, output)
-                return None
-            return self._failure(stdout, exception, f"{name} was not written")
+        try:
+            record = self._record()
+        except MalformedOutputError as error:
+            return self.exit_codes.ERROR_OUTPUT_MALFORMED.format(message=str(error))
+        if record is None:
+            return self._missing(f"jqmc-tool wrote no record to {TOOL_OUTPUT_FILENAME}")
+        if record["record"] == "error":
+            # An exception, or a refusal (the "Error: ..." line jqmc-tool printed, recorded as type `Exit`). Only a
+            # command whose result is values has output_parameters.
+            if result in _REQUIRED:
+                self.out("output_parameters", orm.Dict(add_tool_fields(record_fields(record), record)))
+            # A file written in place before the error may be partial or unvalidated: it is not an output.
+            if "tiling" in self.node.inputs:
+                return self.exit_codes.ERROR_TILING_CONVERSION_FAILED.format(message=record["exception"])
+            return self.exit_codes.ERROR_TOOL_FAILED.format(message=record["exception"])
+
+        if result in OUTPUT_FILES:
+            name, port = OUTPUT_FILES[result]
+            if name not in retrieved:
+                return self._missing(f"{name} was not written")
+            with repository.open(name, "rb") as handle:
+                output = orm.SinglefileData(handle, filename=name)
+            if "tiling" in self.node.inputs:
+                try:
+                    with output.as_path() as path:
+                        metadata, structure = inspect_tiled_hamiltonian(
+                            path,
+                            build={
+                                "version": record["environment"]["jqmc_version"],
+                                "git_commit": record["environment"]["git_commit"],
+                            },
+                            source=_source_provenance(self.node),
+                            requested=_requested_selection(self.node),
+                        )
+                except (ValueError, OSError) as error:
+                    # As after an error: a Hamiltonian that failed the check (or that HDF5 cannot read) is not an output.
+                    return self.exit_codes.ERROR_TILING_OUTPUT_INVALID.format(message=str(error))
+                self.out("conversion_metadata", orm.Dict(metadata))
+                self.out("physical_structure", structure)
+            if "orbital_selection" in self.node.inputs:
+                # Only the warning lines are read: a byte that is not UTF-8 elsewhere in the logs is replaced.
+                log = "\n".join(
+                    repository.get_object_content(name, mode="rb").decode(errors="replace")
+                    for name in (stdout, self._stderr())
+                    if name in retrieved
+                )
+                selection = parse_orbital_selection(self.node.inputs.orbital_selection.value, log)
+                self.out("output_parameters", orm.Dict(add_tool_fields({"orbital_selection": selection}, record)))
+            self.out(port, output)
+            return None
         if result == "analysis":
-            # The table repeats the steps of the VMC calculations' output_parameters; the graph is the result.
-            if exception is not None or not stdout.strip():
-                return self._failure(stdout, exception, "no analysis")
+            # The table repeats the steps of the VMC calculations' results files; the graph is the result.
             return None
 
-        parse, required = _PARSERS[result]
-        results = parse(stdout)
-        if exception:
-            results["exception"] = exception
-        results = add_tool_fields(results, stderr)
+        results = add_tool_fields(record_fields(record), record)
         self.out("output_parameters", orm.Dict(results))
+        required = _REQUIRED[result]
         if results[required] in (None, []):
             if any(path == required or path.startswith(f"{required}.") for path in results["non_finite_values"]):
-                return self._failure(stdout, exception, f"{required} is NaN or infinite")
-            return self._failure(stdout, exception, f"no {required} in the stdout")
+                return self._missing(f"{required} is NaN or infinite")
+            return self._missing(f"no {required} in the result")
         return None
 
-    def _failure(self, stdout: str, exception: str | None, missing: str) -> ExitCode:
-        # Keep a verdict the scheduler set (e.g. the wall time), as JqmcParser does.
-        if exception is None and self.node.exit_status is not None and self.node.exit_status > 0:
-            return ExitCode(self.node.exit_status, self.node.exit_message)
-        if exception is not None:
-            if _tiling_requested(self.node):
-                return self.exit_codes.ERROR_TILING_CONVERSION_FAILED.format(message=exception)
-            return self.exit_codes.ERROR_TOOL_FAILED.format(message=exception)
-        if not stdout.strip():
+    def _stderr(self) -> str:
+        return self.node.get_option("scheduler_stderr")
+
+    def _record(self) -> dict | None:
+        """The record of this invocation in the retrieved ``jqmc_tool_output.jsonl``; None when jqmc-tool wrote none
+        (it did not start, or was killed). A job runs one command, so the file holds at most one record.
+
+        Raises:
+            MalformedOutputError: A line of the file is not JSON, or the file holds more than one record.
+        """
+        repository = self.retrieved.base.repository
+        if TOOL_OUTPUT_FILENAME not in repository.list_object_names():
+            return None
+        with repository.as_path(TOOL_OUTPUT_FILENAME) as path:
+            try:
+                records = read_tool_records(path)
+            except ValueError as error:
+                raise MalformedOutputError(f"{TOOL_OUTPUT_FILENAME} has a line that is not JSON ({error}).") from error
+        if len(records) > 1:
+            raise MalformedOutputError(f"{TOOL_OUTPUT_FILENAME} holds {len(records)} records, but a job runs one command.")
+        return records[0] if records else None
+
+    def _missing(self, missing: str) -> ExitCode | None:
+        """The exit code of a run without its result and without an error record: the verdict the scheduler set on
+        the node before the parser ran (None, e.g. the wall time), ``ERROR_NOT_STARTED`` when jqmc-tool printed
+        nothing on its stdout, otherwise ``ERROR_OUTPUT_MISSING``."""
+        if self.node.exit_status:
+            return None
+        if is_empty(self, self.node.get_option("output_filename")):
             return self.exit_codes.ERROR_NOT_STARTED
         return self.exit_codes.ERROR_OUTPUT_MISSING.format(message=missing)

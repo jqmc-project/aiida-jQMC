@@ -1,0 +1,3 @@
+Read restart checkpoint file(s) from mcmc/restart.h5.
+Found 2 MPI ranks.
+Error: atomic_force was not enabled during the MCMC run. Cannot compute forces.

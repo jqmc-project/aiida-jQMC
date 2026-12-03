@@ -1,0 +1,84 @@
+Auto-discovered 1 UPF entries from input_folder/out/li_twist.save/data-file-schema.xml: Li=input_folder/out/li_twist.save/Li.ccECP.upf
+QE multi-twist convert: 8 k-points found in input_folder/out/li_twist.save/data-file-schema.xml
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+extend_shells_tight: l=1 alpha_max 0.4787 -> 1.197 (added 1 primitive(s) via ratio=2.50, alpha_target=2.171); new overlap_cond=2.79e+05.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [0.2368189369348093, 0.2368189369348093, 0.2368189369348093], k_point (fractional reciprocal-lattice) = (0.25, 0.25, 0.25)
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [0.2368189369348093, 0.2368189369348093, 0.2368189369348093], k_point (fractional reciprocal-lattice) = (0.25, 0.25, 0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 4.248e-12.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+build_hamiltonian_from_wavefunction: pbc=True, ne_up=1, ne_dn=1, j1=off, j2=off.
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+orbital_selection='occupation': twist 0, spin up: selected source bands with occupation below 1 - 1e-06: k 0 band 0 (occupation 0.7). The determinant fills them although the mean-field state occupies them only partially.
+orbital_selection='occupation': twist 0, spin down: selected source bands with occupation below 1 - 1e-06: k 0 band 0 (occupation 0.7). The determinant fills them although the mean-field state occupies them only partially.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [0.2368189369348093, 0.2368189369348093, 0.2368189369348093], k_point (fractional reciprocal-lattice) = (0.25, 0.25, 0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 4.248e-12.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 1/8: xk_bohr_inv=[0.2368189369348093, 0.2368189369348093, 0.2368189369348093], weight=0.250000, MO dtype=complex128
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+orbital_selection='occupation': twist 1, spin up: source bands with occupation at least 1 - 1e-06 are not selected: k 1 band 1 (occupation 1). The determinant leaves them empty although the mean-field state fills them.
+orbital_selection='occupation': twist 1, spin up: the selection boundary separates source bands with the same clipped occupation 1: selected k 1 band 0 (occupation 1); not selected k 1 band 1 (occupation 1). The choice is not unique and can change the nodal surface.
+orbital_selection='occupation': twist 1, spin down: source bands with occupation at least 1 - 1e-06 are not selected: k 1 band 1 (occupation 1). The determinant leaves them empty although the mean-field state fills them.
+orbital_selection='occupation': twist 1, spin down: the selection boundary separates source bands with the same clipped occupation 1: selected k 1 band 0 (occupation 1); not selected k 1 band 1 (occupation 1). The choice is not unique and can change the nodal surface.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [0.2368189369348093, 0.2368189369348093, -0.2368189369348093], k_point (fractional reciprocal-lattice) = (0.25, 0.25, -0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 1.248e-11.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 2/8: xk_bohr_inv=[0.2368189369348093, 0.2368189369348093, -0.2368189369348093], weight=0.250000, MO dtype=complex128
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [0.2368189369348093, -0.2368189369348093, 0.2368189369348093], k_point (fractional reciprocal-lattice) = (0.25, -0.25, 0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 1.206e-11.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 3/8: xk_bohr_inv=[0.2368189369348093, -0.2368189369348093, 0.2368189369348093], weight=0.250000, MO dtype=complex128
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [0.2368189369348093, -0.2368189369348093, -0.2368189369348093], k_point (fractional reciprocal-lattice) = (0.25, -0.25, -0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 6.808e-12.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 4/8: xk_bohr_inv=[0.2368189369348093, -0.2368189369348093, -0.2368189369348093], weight=0.250000, MO dtype=complex128
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [-0.2368189369348093, 0.2368189369348093, 0.2368189369348093], k_point (fractional reciprocal-lattice) = (-0.25, 0.25, 0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 7.519e-12.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 5/8: xk_bohr_inv=[-0.2368189369348093, 0.2368189369348093, 0.2368189369348093], weight=0.250000, MO dtype=complex128
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [-0.2368189369348093, 0.2368189369348093, -0.2368189369348093], k_point (fractional reciprocal-lattice) = (-0.25, 0.25, -0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 1.709e-12.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 6/8: xk_bohr_inv=[-0.2368189369348093, 0.2368189369348093, -0.2368189369348093], weight=0.250000, MO dtype=complex128
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [-0.2368189369348093, -0.2368189369348093, 0.2368189369348093], k_point (fractional reciprocal-lattice) = (-0.25, -0.25, 0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 5.990e-12.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 7/8: xk_bohr_inv=[-0.2368189369348093, -0.2368189369348093, 0.2368189369348093], weight=0.250000, MO dtype=complex128
+Loaded QE reference from input_folder/out/li_twist.save: 2 atoms, 8 bands, 2292 G-vectors, ecutwfc=30.000 Ha.
+PW->pGTO (Fourier): n_pw_QE=2292, alpha_min=off, 42 pGTO primitives.
+  Projecting 8 bands onto 42 pGTO in PW space (G^H G + eigh)...
+PW->pGTO projection: 8 bands, 42 pGTO columns, mean residual 8.474e-05, max residual 1.205e-03, generated-AO full cond(S) inf, dropped 10.
+QE -> jQMC: non-Gamma twist loaded, xk (1/bohr Cartesian) = [-0.2368189369348093, -0.2368189369348093, -0.2368189369348093], k_point (fractional reciprocal-lattice) = (-0.25, -0.25, -0.25)
+MO orthonormalization (pgto, 8 MOs, band-order Cholesky in the AO metric): normalized non-orthogonality before 1.724e-04, MO norms^2 in [9.987945e-01, 9.999153e-01] before, max|conj(C) S C^T - I| after 4.026e-12.
+build_wavefunction_from_projection(kind=pgto): 42 AOs, 8 MOs, ne_up=1, ne_dn=1.
+QE -> twist 8/8: xk_bohr_inv=[-0.2368189369348093, -0.2368189369348093, -0.2368189369348093], weight=0.250000, MO dtype=complex128
+QE multi-twist convert: wrote combined HDF5 (n_twist=8, sum_weights=2.000000) -> hamiltonian_data.h5
+Twist-average Hamiltonian data is saved in hamiltonian_data.h5.

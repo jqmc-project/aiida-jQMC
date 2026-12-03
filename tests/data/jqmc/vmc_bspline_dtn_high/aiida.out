@@ -1,0 +1,513 @@
+Program starts 2026-11-25 14:22:29
+
+------------------------------------------------
+      d8b  .d88888b.  888b     d888  .d8888b.   
+      Y8P d88P" "Y88b 8888b   d8888 d88P  Y88b  
+          888     888 88888b.d88888 888    888  
+     8888 888     888 888Y88888P888 888         
+      888 888     888 888 Y888P 888 888         
+      888 888 Y8b 888 888  Y8P  888 888    888  
+      888 Y88b.Y8b88P 888       888 Y88b  d88P  
+      888  "Y888888"  888       888   Y8888P    
+      888        Y8b                            
+     d88P                                       
+   888P                           Made on earth 
+------------------------------------------------
+
+jQMC: Python-based real-space ab-initio Quantum Monte Carlo package.
+version = 0.0.0
+git commit = 0000000000000000000000000000000000000000
+
+Authors: Kosuke Nakano [kousuke_1123@icloud.com]
+
+***The 3-Clause BSD License***
+
+Copyright (C) 2024- Kosuke Nakano
+All rights reserved.
+
+JAX distributed initialization is successful.
+
+*** XLA Global devices recognized by JAX***
+[CpuDevice(id=0), CpuDevice(id=2048)]
+*** XLA Local devices recognized by JAX***
+['Rank 0: [CpuDevice(id=0)]', 'Rank 1: [CpuDevice(id=2048)]']
+
+jax:    0.10.2
+jaxlib: 0.10.2
+numpy:  2.5.4
+python: 3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]
+device info: cpu-2, 1 local devices"
+process_count: 2
+platform: Linux x86_64
+JAX_PLATFORMS=cpu
+Input file = aiida.toml
+
+Input parameters are::
+
+**section:control**
+  job_type=vmc
+  mcmc_seed=34456
+  number_of_walkers=2
+  verbosity=high
+  restart=False
+  restart_chk=restart.h5
+  hamiltonian_h5=hamiltonian_data.h5
+  max_time=3540
+
+**section:vmc**
+  num_mcmc_steps=20
+  num_mcmc_per_measurement=4
+  num_mcmc_warmup_steps=5
+  num_mcmc_bin_blocks=5
+  num_opt_steps=2
+  wf_dump_freq=1
+  opt_J1_param=False
+  opt_J2_param=False
+  opt_J3_param=False
+  opt_JDTN_u_param=True
+  opt_JDTN_chi_param=True
+  opt_JDTN_f_param=True
+  opt_geminal=False
+
+JAX backend = cpu.
+Execution backend = XLA + Rust.
+Rust rayon threads = 1 (per MPI rank).
+
+The default value of max_restart_chk_size_gb = 10.0.
+***WF optimization with Variational Monte Carlo***
+The default value of Dt = 2.0.
+The default value of epsilon_AS = 0.0.
+The default value of fix_geminal_rank = 0.
+The default value of opt_J3_basis_exp = False.
+The default value of opt_J3_basis_coeff = False.
+The default value of opt_lambda_basis_exp = False.
+The default value of opt_lambda_basis_coeff = False.
+The default value of optimizer_kwargs = {'method': 'sr', 'delta': 0.15, 'epsilon': 0.001, 'cg_flag': True, 'cg_max_iter': 10000, 'cg_tol': 1e-05, 'use_lm': True, 'lm_subspace_dim': 0, 'lm_cond': 0.001}.
+
+MO orthonormality (SD_data spin-up): max|M_ii - 1| = 4.380e-09, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-dn): max|M_ii - 1| = 4.380e-09, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-up): max|M_ii - 1| = 4.380e-09, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-dn): max|M_ii - 1| = 4.380e-09, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+  initial r_up_carts= [[[3.34071504 3.90069453 3.75259204]]
+
+ [[3.17931966 3.66694098 3.13828088]]]
+  initial r_dn_carts = [[[0.05123929 6.61866044 6.06720902]]
+
+ [[0.01956451 0.19274077 0.22880863]]]
+  initial r_up_carts.shape = (2, 1, 3)
+  initial r_dn_carts.shape = (2, 1, 3)
+
+The number of MPI process = 2.
+The number of walkers assigned for each MPI process = 2.
+
+==================================================================
+Printing out precision information.
+==================================================================
+Precision: Full Precision (FP64)
+Zone detail:
+  ao_bloch_eval: float64
+  ao_eval: float64
+  ao_grad_lap: float64
+  coulomb: float64
+  det_eval: float64
+  det_grad_lap: float64
+  det_ratio: float64
+  ewald: float64
+  jastrow_eval: float64
+  jastrow_grad_lap: float64
+  jastrow_grad_lap_carry: float64
+  jastrow_ratio: float64
+  local_energy: float64
+  mo_eval: float64
+  mo_grad: float64
+  mo_lap: float64
+  swct: float64
+  tiling_eval: float64
+  tiling_grad: float64
+  tiling_lap: float64
+  wf_eval: float64
+  wf_kinetic: float64
+  wf_ratio: float64
+==================================================================
+
+==================================================================
+Printing out information in hamiltonian_data instance.
+==================================================================
+**Structure_data
+  PBC flag = True
+  vec A = [6.6329 0.     0.    ] Bohr
+  vec B = [0.     6.6329 0.    ] Bohr
+  vec C = [0.     0.     6.6329] Bohr
+  --------------------------------------------------
+  element, label, Z, x, y, z in cartesian (Bohr)
+  --------------------------------------------------
+  Li, Li, 3.0, 0.00000000, 0.00000000, 0.00000000
+  Li, Li, 3.0, 3.31645000, 3.31645000, 3.31645000
+  --------------------------------------------------
+**Coulomb_potential_data
+  ecp_flag = True
+**Ewald_data
+  eta = 0.488146 Bohr^-1
+  r_real_cut = 9.8301 Bohr
+  g_max = 4.6848 Bohr^-1
+  N_real_images = 57
+  N_g = 484
+  ii_energy = -0.5486640006 Ha
+**SD_data
+  occupied MO rows (up, dn) = (1, 1)
+  num_electron_up = 1
+  num_electron_dn = 1
+  time_reversal = True
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 1)
+**AOs_bspline_data
+  Number of AOs = 1
+  spline grid shape (N0, N1, N2) = (27, 27, 27)
+  spline order (degree) = 5
+  control points per AO = 19683
+  total stored coefficients (num_ao * cp_per_ao) = 19683
+  complex (k != 0) path = False
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 1)
+**AOs_bspline_data
+  Number of AOs = 1
+  spline grid shape (N0, N1, N2) = (27, 27, 27)
+  spline order (degree) = 5
+  control points per AO = 19683
+  total stored coefficients (num_ao * cp_per_ao) = 19683
+  complex (k != 0) path = False
+**Jastrow_DTN_data
+  terms: use_u=True, use_chi=True, use_f=True; electron-nucleus cusp constrained; C=4
+  orders: N_u=8, N_chi=8, N_eN=4, N_ee=4
+  cutoffs: L_u=3.1506, L_chi=[3.1506275], L_f=[1.57531375]
+  cutoff ratios: u=0.9500, chi=[0.95], f=[0.95] (comoving volumetric stress policy)
+  indep coefs: alpha=(2, 8), beta=(1, 8), gamma=(1, 57)
+==================================================================
+The chosen optimizer is 'sr'.
+  The homemade 'SR (aka natural gradient)' optimizer is used for wavefunction optimization.
+  use_lm=True, lm_subspace_dim=0: accelerated SR (aSR) gamma scaling.
+  Hyperparameters: asr_fallback_gamma=0.1, asr_gamma_max=0.5, cg_flag=True, cg_max_iter=10000, cg_tol=1e-05, delta=0.15, epsilon=0.001, lm_cond=0.001, lm_reference_weight_min=0.9, lm_subspace_dim=0, method=sr, use_device_optimizer=False, use_lm=True
+
+external_control_opt.toml is generated. 
+
+[memory] stage=optimize_pre_loop, RSS_peak_max=0.28 GB
+==================================================================
+Optimization step = 1/2.
+==================================================================
+Sampling steps this iteration = 20.
+Warmup steps = 5.
+Bin blocks = 5.
+
+external_control_mcmc.toml is generated. 
+
+Start compilation of the MCMC_update funciton.
+End compilation of the MCMC_update funciton.
+Elapsed Time = 3.52 sec.
+
+[memory] stage=mcmc_post_warmup, RSS_peak_max=0.37 GB
+Start MCMC
+  Progress: MCMC step = 0/20: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 1/20: 5.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 2/20: 10.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 3/20: 15.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 4/20: 20.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 5/20: 25.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 6/20: 30.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 7/20: 35.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 8/20: 40.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 9/20: 45.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 10/20: 50.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 11/20: 55.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 12/20: 60.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 13/20: 65.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 14/20: 70.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 15/20: 75.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 16/20: 80.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 17/20: 85.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 18/20: 90.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 19/20: 95.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 20/20: 100.0 %. Elapsed time = 1.3 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 20 steps. = 6.61 sec.
+Pre-compilation time for MCMC = 3.52 sec.
+Net total time for MCMC = 3.09 sec.
+Elapsed times per MCMC step, averaged over 20 steps.
+  Time for MCMC update = 4.11 msec.
+  Time for computing e_L = 0.71 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 38.26 msec.
+  Time for computing de_L/dc = 2.85 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.00 msec.
+  Time for misc. (others) = 108.50 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 92.81 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.45 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -0.68459 +- 0.02200 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 81.
+Number of real optimization coordinates = 81.
+Optimization batch: route=host, local samples=30, sampler ranks=2, real coordinates=81, storage parameters=81.
+  Derivative source j3_poly_alpha: O shape=(30, 2, 8), D shape=(30, 2, 8), policy=direct_real, tangent=euclidean.
+  Derivative source j3_poly_beta: O shape=(30, 1, 8), D shape=(30, 1, 8), policy=direct_real, tangent=euclidean.
+  Derivative source j3_poly_gamma: O shape=(30, 1, 57), D shape=(30, 1, 57), policy=direct_real, tangent=euclidean.
+aSR: gamma+ = 0.498210, gamma- = -21.007454.
+aSR: selected gamma+ = 0.498210 (smaller-|gamma|, reference-connected root).
+aSR: selected root is in the steepest-descent direction.
+aSR: final gamma = 0.498210.
+Optimizer diagnostics:
+  Coordinates: real=81, storage=81, active=16, frozen=65 in 65 atomic group(s).
+  SR metric diagonal: all[min=0.000000e+00, max=1.283295e+00], active[min=3.708517e-01, max=1.283295e+00].
+  SR solve: regime=wide, method=CG, iterations=11, residual=9.559345e-07, tolerance=6.691386e-06, converged=True.
+  SR direction: ||q_SR||=5.275691e-01, max|q_SR|=2.775095e-01.
+  Top 50 coordinates by generalized-force signal-to-noise:
+    j3_poly_alpha[q13]: force=-1.184491e-01 +- 1.667144e-02, signal-to-noise=7.104909e+00, metric_diag=4.242389e-01.
+    j3_poly_alpha[q12]: force=-1.529628e-01 +- 2.223860e-02, signal-to-noise=6.878255e+00, metric_diag=4.761260e-01.
+    j3_poly_alpha[q14]: force=-8.996456e-02 +- 1.494362e-02, signal-to-noise=6.020266e+00, metric_diag=3.900445e-01.
+    j3_poly_alpha[q11]: force=-1.927749e-01 +- 3.252694e-02, signal-to-noise=5.926622e+00, metric_diag=5.518483e-01.
+    j3_poly_alpha[q10]: force=-2.334791e-01 +- 4.680043e-02, signal-to-noise=4.988824e+00, metric_diag=6.583619e-01.
+    j3_poly_alpha[q15]: force=-6.684445e-02 +- 1.520389e-02, signal-to-noise=4.396535e+00, metric_diag=3.708517e-01.
+    j3_poly_alpha[q9]: force=-2.633498e-01 +- 6.208227e-02, signal-to-noise=4.241948e+00, metric_diag=7.744802e-01.
+    j3_poly_alpha[q8]: force=-3.261674e-01 +- 9.495496e-02, signal-to-noise=3.434969e+00, metric_diag=1.283295e+00.
+    j3_poly_beta[q7]: force=-5.631972e-02 +- 4.592020e-02, signal-to-noise=1.226470e+00, metric_diag=1.103531e+00.
+    j3_poly_beta[q0]: force=+4.104838e-02 +- 3.742865e-02, signal-to-noise=1.096710e+00, metric_diag=5.828135e-01.
+    j3_poly_beta[q6]: force=-4.652023e-02 +- 4.331110e-02, signal-to-noise=1.074095e+00, metric_diag=1.140930e+00.
+    j3_poly_beta[q5]: force=-3.407527e-02 +- 3.981865e-02, signal-to-noise=8.557615e-01, metric_diag=1.157777e+00.
+    j3_poly_beta[q1]: force=+2.549710e-02 +- 2.981438e-02, signal-to-noise=8.551947e-01, metric_diag=6.754456e-01.
+    j3_poly_beta[q4]: force=-1.942687e-02 +- 3.581962e-02, signal-to-noise=5.423527e-01, metric_diag=1.134691e+00.
+    j3_poly_beta[q2]: force=+1.245869e-02 +- 2.984065e-02, signal-to-noise=4.175074e-01, metric_diag=8.931898e-01.
+    j3_poly_beta[q3]: force=-3.410298e-03 +- 3.207354e-02, signal-to-noise=1.063275e-01, metric_diag=1.050173e+00.
+    j3_poly_gamma[q56]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q55]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q54]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q53]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q52]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q51]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q50]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q49]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q48]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q47]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q46]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q45]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q44]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q43]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q42]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q41]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q40]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q39]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q38]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q37]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q36]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q35]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q34]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q33]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q32]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q31]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q30]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q29]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q28]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q27]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q26]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q25]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q24]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q23]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+  aSR decision: scale=4.982103e-01, model_fallback=False.
+  Change in linearized ln|Psi| norm = 2.309994e-02.
+  Final real-coordinate update: ||delta_q||=3.942605e-02, max|delta_q|=2.073871e-02.
+  [optimizer block] j3_poly_alpha: ||force||=5.633848e-01, max|force|=3.261674e-01, max(S/N)=7.104909e+00, metric_diag[min=0.000000e+00, max=1.283295e+00].
+    update: ||delta_q||=2.854699e-02, max|delta_q|=2.073871e-02, ||delta_p||=2.854699e-02, max|delta_p|=2.073871e-02.
+  [optimizer block] j3_poly_beta: ||force||=9.683228e-02, max|force|=5.631972e-02, max(S/N)=1.226470e+00, metric_diag[min=5.828135e-01, max=1.157777e+00].
+    update: ||delta_q||=2.719344e-02, max|delta_q|=1.832095e-02, ||delta_p||=2.719344e-02, max|delta_p|=1.832095e-02.
+  [optimizer block] j3_poly_gamma: ||force||=0.000000e+00, max|force|=0.000000e+00, max(S/N)=0.000000e+00, metric_diag[min=0.000000e+00, max=0.000000e+00].
+    update: ||delta_q||=0.000000e+00, max|delta_q|=0.000000e+00, ||delta_p||=0.000000e+00, max|delta_p|=0.000000e+00.
+------------------------------------------------------------------
+Max generalized force = -0.326 +- 0.095 Ha/a.u.
+Max generalized force signal-to-noise = 7.105.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 81.
+np.count_nonzero(theta) = 16.
+max. and min. of |theta| are 0.020738709281321106 and 0.0.
+  [aSR update] - block=j3_poly_alpha size=16  ||delta_p||=2.855e-02  max|delta_p|=2.074e-02  max|applied update|=2.074e-02
+  [aSR update] - block=j3_poly_beta size=8  ||delta_p||=2.719e-02  max|delta_p|=1.832e-02  max|applied update|=1.832e-02
+  [aSR update] - block=j3_poly_gamma size=57  theta=ALL ZERO (no update)
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_1.h5.
+
+==================================================================
+Optimization step = 2/2.
+==================================================================
+Sampling steps this iteration = 20.
+Warmup steps = 5.
+Bin blocks = 5.
+
+external_control_mcmc.toml is generated. 
+
+Skipping compilation (JAX cache is warm from previous run).
+
+[memory] stage=mcmc_post_warmup, RSS_peak_max=0.50 GB
+Start MCMC
+  Progress: MCMC step = 0/20: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 1/20: 5.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 2/20: 10.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 3/20: 15.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 4/20: 20.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 5/20: 25.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 6/20: 30.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 7/20: 35.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 8/20: 40.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 9/20: 45.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 10/20: 50.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 11/20: 55.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 12/20: 60.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 13/20: 65.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 14/20: 70.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 15/20: 75.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 16/20: 80.0 %. Elapsed time = 0.5 sec.
+  Progress: MCMC step = 17/20: 85.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 18/20: 90.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 19/20: 95.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 20/20: 100.0 %. Elapsed time = 0.7 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 20 steps. = 0.98 sec.
+Pre-compilation time for MCMC = 0.00 sec.
+Net total time for MCMC = 0.98 sec.
+Elapsed times per MCMC step, averaged over 20 steps.
+  Time for MCMC update = 1.30 msec.
+  Time for computing e_L = 1.16 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 21.16 msec.
+  Time for computing de_L/dc = 0.62 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.05 msec.
+  Time for misc. (others) = 24.57 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 93.12 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.51 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -0.77150 +- 0.01340 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 81.
+Number of real optimization coordinates = 81.
+Optimization batch: route=host, local samples=30, sampler ranks=2, real coordinates=81, storage parameters=81.
+  Derivative source j3_poly_alpha: O shape=(30, 2, 8), D shape=(30, 2, 8), policy=direct_real, tangent=euclidean.
+  Derivative source j3_poly_beta: O shape=(30, 1, 8), D shape=(30, 1, 8), policy=direct_real, tangent=euclidean.
+  Derivative source j3_poly_gamma: O shape=(30, 1, 57), D shape=(30, 1, 57), policy=direct_real, tangent=euclidean.
+aSR: gamma+ = 0.026762, gamma- = -1940.208956.
+aSR: selected gamma+ = 0.026762 (smaller-|gamma|, reference-connected root).
+aSR: selected root is in the steepest-descent direction.
+aSR: final gamma = 0.026762.
+Optimizer diagnostics:
+  Coordinates: real=81, storage=81, active=16, frozen=65 in 65 atomic group(s).
+  SR metric diagonal: all[min=0.000000e+00, max=2.960036e+00], active[min=1.890998e-01, max=2.960036e+00].
+  SR solve: regime=wide, method=CG, iterations=14, residual=3.507143e-09, tolerance=3.533075e-06, converged=True.
+  SR direction: ||q_SR||=1.142476e+00, max|q_SR|=5.927591e-01.
+  Top 50 coordinates by generalized-force signal-to-noise:
+    j3_poly_alpha[q15]: force=-5.522979e-02 +- 1.624282e-02, signal-to-noise=3.400259e+00, metric_diag=3.289964e-01.
+    j3_poly_beta[q2]: force=+5.776655e-02 +- 1.884342e-02, signal-to-noise=3.065609e+00, metric_diag=7.829704e-01.
+    j3_poly_alpha[q14]: force=-5.756418e-02 +- 1.943250e-02, signal-to-noise=2.962263e+00, metric_diag=3.165181e-01.
+    j3_poly_beta[q1]: force=+7.359596e-02 +- 2.485313e-02, signal-to-noise=2.961235e+00, metric_diag=1.083463e+00.
+    j3_poly_beta[q3]: force=+4.218964e-02 +- 1.567591e-02, signal-to-noise=2.691368e+00, metric_diag=6.941831e-01.
+    j3_poly_alpha[q13]: force=-5.966339e-02 +- 2.264348e-02, signal-to-noise=2.634904e+00, metric_diag=2.945454e-01.
+    j3_poly_beta[q0]: force=+1.103920e-01 +- 4.528313e-02, signal-to-noise=2.437817e+00, metric_diag=2.960036e+00.
+    j3_poly_alpha[q12]: force=-6.122987e-02 +- 2.569157e-02, signal-to-noise=2.383267e+00, metric_diag=2.663895e-01.
+    j3_poly_alpha[q11]: force=-6.169867e-02 +- 2.836822e-02, signal-to-noise=2.174922e+00, metric_diag=2.383466e-01.
+    j3_poly_alpha[q10]: force=-6.003357e-02 +- 3.028109e-02, signal-to-noise=1.982543e+00, metric_diag=2.149197e-01.
+    j3_poly_beta[q4]: force=+2.863422e-02 +- 1.464539e-02, signal-to-noise=1.955170e+00, metric_diag=6.954377e-01.
+    j3_poly_alpha[q9]: force=-5.461418e-02 +- 3.044411e-02, signal-to-noise=1.793916e+00, metric_diag=1.890998e-01.
+    j3_poly_alpha[q8]: force=-5.040277e-02 +- 3.231172e-02, signal-to-noise=1.559891e+00, metric_diag=1.981504e-01.
+    j3_poly_beta[q5]: force=+1.690490e-02 +- 1.481635e-02, signal-to-noise=1.140962e+00, metric_diag=7.141145e-01.
+    j3_poly_beta[q6]: force=+6.437548e-03 +- 1.556198e-02, signal-to-noise=4.136715e-01, metric_diag=7.284272e-01.
+    j3_poly_beta[q7]: force=-3.162564e-03 +- 1.650947e-02, signal-to-noise=1.915606e-01, metric_diag=7.372612e-01.
+    j3_poly_gamma[q56]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q55]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q54]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q53]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q52]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q51]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q50]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q49]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q48]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q47]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q46]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q45]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q44]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q43]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q42]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q41]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q40]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q39]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q38]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q37]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q36]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q35]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q34]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q33]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q32]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q31]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q30]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q29]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q28]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q27]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q26]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q25]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q24]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+    j3_poly_gamma[q23]: force=-0.000000e+00 +- 0.000000e+00, signal-to-noise=0.000000e+00, metric_diag=0.000000e+00.
+  aSR decision: scale=2.676208e-02, model_fallback=False.
+  Change in linearized ln|Psi| norm = 5.570920e-04.
+  Final real-coordinate update: ||delta_q||=4.586255e-03, max|delta_q|=2.379520e-03.
+  [optimizer block] j3_poly_alpha: ||force||=1.631156e-01, max|force|=6.169867e-02, max(S/N)=3.400259e+00, metric_diag[min=0.000000e+00, max=3.289964e-01].
+    update: ||delta_q||=4.537680e-03, max|delta_q|=2.379520e-03, ||delta_p||=4.537680e-03, max|delta_p|=2.379520e-03.
+  [optimizer block] j3_poly_beta: ||force||=1.545213e-01, max|force|=1.103920e-01, max(S/N)=3.065609e+00, metric_diag[min=6.941831e-01, max=2.960036e+00].
+    update: ||delta_q||=6.657322e-04, max|delta_q|=3.542348e-04, ||delta_p||=6.657322e-04, max|delta_p|=3.542348e-04.
+  [optimizer block] j3_poly_gamma: ||force||=0.000000e+00, max|force|=0.000000e+00, max(S/N)=0.000000e+00, metric_diag[min=0.000000e+00, max=0.000000e+00].
+    update: ||delta_q||=0.000000e+00, max|delta_q|=0.000000e+00, ||delta_p||=0.000000e+00, max|delta_p|=0.000000e+00.
+------------------------------------------------------------------
+Max generalized force = 0.110 +- 0.045 Ha/a.u.
+Max generalized force signal-to-noise = 3.400.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 81.
+np.count_nonzero(theta) = 16.
+max. and min. of |theta| are 0.002379519831560837 and 0.0.
+  [aSR update] - block=j3_poly_alpha size=16  ||delta_p||=4.538e-03  max|delta_p|=2.380e-03  max|applied update|=2.380e-03
+  [aSR update] - block=j3_poly_beta size=8  ||delta_p||=6.657e-04  max|delta_p|=3.542e-04  max|applied update|=3.542e-04
+  [aSR update] - block=j3_poly_gamma size=57  theta=ALL ZERO (no update)
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_2.h5.
+
+Total elapsed time for optimization 2 steps. = 12.305319 sec.
+Elapsed times per optimization step, averaged over 2 steps.
+  Time for sampling = 4.111905 sec.
+  Time for computing E = 0.000567 sec.
+  Time for computing generalized forces (gF) = 0.003608 sec.
+  Time for optimizer (aSR) = 0.012643 sec.
+  Time for parameter update = 1.871379 sec.
+  Time for MPI barrier = 0.006057 sec.
+  Time for misc. (others) = 0.146501 sec.
+
+Delete external_control_opt.toml
+[memory] stage=optimize_post_loop, RSS_peak_max=0.51 GB
+
+Dump restart checkpoint file(s) to restart.h5.
+
+Program ends 2026-11-25 14:22:49

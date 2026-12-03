@@ -1,0 +1,12 @@
+Auto-discovered 1 UPF entries from input_folder/out/li.save/data-file-schema.xml: Li=input_folder/out/li.save/Li.ccECP.upf
+Loaded QE reference from input_folder/out/li.save: 2 atoms, 8 bands, 2301 G-vectors, ecutwfc=30.000 Ha.
+PW G-sphere taper not applied: no vacuum region (largest nucleus-free distance 3.71 bohr <= 10.0 bohr).
+
+PW->B-spline: order 5, grid (27, 27, 27) from QE FFT grid (36, 36, 36) (mesh_factor 0.750), 1 bands, control-point table 0.000 GiB (complex128), mean residual 3.884e-13, max 3.884e-13.
+
+build_wavefunction_from_projection(kind=bspline): 1 AOs, 1 MOs, ne_up=1, ne_dn=1.
+build_hamiltonian_from_wavefunction: pbc=True, ne_up=1, ne_dn=1, j1=off, j2=off.
+build_hamiltonian_from_wavefunction: DTN polynomial Jastrow attached (use_u=True, use_chi=True, use_f=True, C=4).
+
+Hamiltonian data is saved in hamiltonian_data.h5.
+Orbital selection 'integer' recorded in hamiltonian_data.h5.

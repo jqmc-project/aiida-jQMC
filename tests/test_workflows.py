@@ -41,6 +41,8 @@ from aiida import orm
 from aiida.engine import run_get_node
 from aiida.plugins import CalculationFactory, WorkflowFactory
 
+from aiida_jqmc.statistics import vmc_steps
+
 from .conftest import keep_logs_of_failed_jobs, which_or_skip
 
 JqmcCalculation = CalculationFactory("jqmc.jqmc")
@@ -59,7 +61,7 @@ def _mcmc(num_mcmc_steps: int) -> orm.Dict:
 
 
 def _jobs(node) -> list:
-    """The jqmc jobs a restart work chain ran (not its calcfunctions, e.g. merge_vmc_jobs)."""
+    """The jqmc jobs a restart work chain ran."""
     return sorted((n for n in node.called if n.process_label == "JqmcCalculation"), key=lambda n: n.ctime)
 
 
@@ -139,10 +141,13 @@ def test_vmc_split_by_max_time(jqmc_code, hamiltonian, options):
     assert node.is_finished_ok, node.exit_message
     jobs = [job for job in _jobs(node) if job.is_finished_ok]
     counters = [job.outputs.output_parameters["opt_step_counter"] for job in jobs]
-    # the run returns the steps and the Hamiltonians of every job, not only those of the last one
+    # the run returns the Hamiltonians of every job and the output_parameters of the last one; its steps are
+    # those of every job, parsed again from their logs
     assert len(jobs) > 1
-    assert [step["step"] for step in node.outputs.output_parameters["steps"]] == [1, 2, 3]
-    assert node.outputs.output_parameters["num_jobs"] == len(jobs)
+    assert [step["step"] for step in vmc_steps(node)] == [1, 2, 3]
+    out = node.outputs.output_parameters
+    assert out.uuid == jobs[-1].outputs.output_parameters.uuid
+    assert out["last_step"]["step"] == 3 and out["num_steps"] == 3 - counters[-2]
     assert sorted(node.outputs.output_hamiltonians) == ["step_1", "step_2", "step_3"]
     assert counters[-1] == 3
     assert all(a < b for a, b in zip([0, *counters], counters, strict=False))
@@ -233,16 +238,21 @@ def test_lrdmc_tau_split_by_max_time(jqmc_code, hamiltonian, options):
         assert not {"alat", "tau"} & set(job.inputs.parameters["lrdmc-tau"])
 
 
+# Shell: wait until jqmc has written its run record (it samples then), and 3 s more.
+_UNTIL_SAMPLING = "for i in $(seq 600); do [ -s jqmc_output.jsonl ] && break; sleep 0.5; done; sleep 3"
+
+
 @pytest.fixture
 def flaky_jqmc_code(aiida_code_installed, aiida_localhost, tmp_path):
-    """`jqmc` that is killed (SIGKILL) after 3 s on its first call only, as if the job hit the wall time."""
+    """`jqmc` that is killed (SIGKILL) 3 s into its sampling on its first call only, as if the job hit the wall
+    time."""
     jqmc = which_or_skip("jqmc")
     marker = tmp_path / "already_failed"
     wrapper = tmp_path / "flaky_jqmc.sh"
     wrapper.write_text(
         "#!/bin/bash\n"
         f'if [ ! -e "{marker}" ]; then\n'
-        f'  "{jqmc}" "$@" & pid=$!; sleep 3; kill -9 $pid; wait $pid; touch "{marker}"; exit 1\n'
+        f'  "{jqmc}" "$@" & pid=$!; {_UNTIL_SAMPLING}; kill -9 $pid; wait $pid; touch "{marker}"; exit 1\n'
         "fi\n"
         f'exec "{jqmc}" "$@"\n'
     )
@@ -256,7 +266,7 @@ def test_interrupted_job_is_resubmitted(flaky_jqmc_code, hamiltonian, options):
         JqmcRestartWorkChain,
         jqmc={
             "code": flaky_jqmc_code,
-            # Long enough (~15 s) to be killed after 3 s.
+            # Long enough (~80 s) to be killed 3 s into its sampling.
             "parameters": _mcmc(200_000),
             "hamiltonian": hamiltonian,
             "metadata": {"options": {**options, "max_wallclock_seconds": 600, "max_time_margin": 100}},
@@ -264,7 +274,7 @@ def test_interrupted_job_is_resubmitted(flaky_jqmc_code, hamiltonian, options):
     )
     assert node.is_finished_ok, node.exit_message
     first, second = _jobs(node)
-    assert first.exit_status == JqmcCalculation.exit_codes.ERROR_OUTPUT_STDOUT_INCOMPLETE.status
+    assert first.exit_status == JqmcCalculation.exit_codes.ERROR_RUN_INCOMPLETE.status
     assert second.is_finished_ok
     assert second.inputs.parameters.get_dict() == first.inputs.parameters.get_dict()
     assert "hamiltonian" in second.inputs  # nothing to restart from: start again
@@ -274,10 +284,11 @@ def test_interrupted_job_is_resubmitted(flaky_jqmc_code, hamiltonian, options):
 
 @pytest.fixture
 def crashing_jqmc_code(aiida_code_installed, aiida_localhost, tmp_path):
-    """`jqmc` killed (SIGKILL) after 3 s on every call, leaving neither an exception nor a scheduler verdict."""
+    """`jqmc` killed (SIGKILL) 3 s into its sampling on every call, leaving neither an exception nor a scheduler
+    verdict."""
     jqmc = which_or_skip("jqmc")
     wrapper = tmp_path / "crashing_jqmc.sh"
-    wrapper.write_text(f'#!/bin/bash\n"{jqmc}" "$@" & pid=$!; sleep 3; kill -9 $pid; wait $pid; exit 1\n')
+    wrapper.write_text(f'#!/bin/bash\n"{jqmc}" "$@" & pid=$!; {_UNTIL_SAMPLING}; kill -9 $pid; wait $pid; exit 1\n')
     wrapper.chmod(wrapper.stat().st_mode | stat.S_IEXEC)
     return aiida_code_installed(filepath_executable=str(wrapper), computer=aiida_localhost, with_mpi=True)
 
@@ -296,15 +307,73 @@ def test_repeated_crash_is_retried_once(crashing_jqmc_code, hamiltonian, options
     assert node.exit_status == JqmcRestartWorkChain.exit_codes.ERROR_REPEATED_CRASH.status
     jobs = _jobs(node)
     assert len(jobs) == 2
-    assert all(job.exit_status == JqmcCalculation.exit_codes.ERROR_OUTPUT_STDOUT_INCOMPLETE.status for job in jobs)
+    assert all(job.exit_status == JqmcCalculation.exit_codes.ERROR_RUN_INCOMPLETE.status for job in jobs)
 
 
-def test_invalid_input_is_not_retried(jqmc_code, hamiltonian, options):
-    """Errors that need a decision are not handled: the work chain stops after one job."""
-    parameters = {
-        "control": {"job_type": "lrdmc-bra"},
-        "lrdmc-bra": {"num_mcmc_steps": 60, "num_mcmc_per_measurement": 40, "num_gfmc_warmup_steps": 10},
+@pytest.fixture
+def killed_vmc_code(aiida_code_installed, aiida_localhost, tmp_path):
+    """`jqmc` killed (SIGKILL) on every call once its results file holds three step records, as if the job hit the wall
+    time during its optimization."""
+    jqmc = which_or_skip("jqmc")
+    wrapper = tmp_path / "killed_jqmc.sh"
+    wrapper.write_text(
+        "#!/bin/bash\n"
+        f'"{jqmc}" "$@" & pid=$!\n'
+        # (cat: a count of 0 also before jqmc writes the file)
+        'while kill -0 $pid 2>/dev/null && [ "$(cat jqmc_output.jsonl 2>/dev/null | grep -c \'"record":"step"\')" -lt 3 ]; do\n'
+        "  sleep 0.2\n"
+        "done\n"
+        "kill -9 $pid; wait $pid; exit 1\n"
+    )
+    wrapper.chmod(wrapper.stat().st_mode | stat.S_IEXEC)
+    return aiida_code_installed(filepath_executable=str(wrapper), computer=aiida_localhost, with_mpi=True)
+
+
+def test_vmc_stopped_by_repeated_crashes_keeps_the_dumps_of_its_last_job(killed_vmc_code, hamiltonian, options):
+    """A VMC job killed during its optimization (302) is resubmitted once; the second one stops the work chain (413),
+    which still exposes the outputs of that job: every dump of its completed steps (the job script and the retrieval
+    of a job that failed), and `vmc_steps` gives their energies. The first job, resubmitted, is not part of the run."""
+    vmc = {
+        "control": {"job_type": "vmc", "number_of_walkers": 4},
+        "vmc": {"num_mcmc_steps": 40, "num_mcmc_warmup_steps": 10, "num_mcmc_bin_blocks": 5, "num_opt_steps": 20},
     }
+    _, node = run_get_node(
+        JqmcRestartWorkChain,
+        jqmc={
+            "code": killed_vmc_code,
+            "parameters": orm.Dict(vmc),
+            "hamiltonian": hamiltonian,
+            "metadata": {"options": {**options, "all_hamiltonians": True}},
+        },
+    )
+    jobs = _jobs(node)
+    assert node.exit_status == JqmcRestartWorkChain.exit_codes.ERROR_REPEATED_CRASH.status, [
+        (job.exit_status, job.exit_message) for job in jobs
+    ]
+    first, second = jobs
+    assert first.exit_status == second.exit_status == JqmcCalculation.exit_codes.ERROR_RUN_INCOMPLETE.status
+    steps = vmc_steps(node)
+    assert len(steps) >= 3 and steps == vmc_steps(second)
+    dumped = {f"step_{step['step']}": step["dumped_hamiltonian"] for step in steps}  # wf_dump_freq = 1
+    assert {key: hamiltonian.filename for key, hamiltonian in node.outputs.output_hamiltonians.items()} == dumped
+    assert {key: h.uuid for key, h in node.outputs.output_hamiltonians.items()} == {
+        key: h.uuid for key, h in second.outputs.output_hamiltonians.items()
+    }
+    assert node.outputs.output_parameters.uuid == second.outputs.output_parameters.uuid
+
+
+@pytest.mark.parametrize(
+    ("job_type", "section", "exit_code"),
+    [
+        # jqmc rejects it after its run started, before it samples (an error record)
+        ("mcmc", {"num_mcmc_steps": 20, "num_mcmc_warmup_steps": 30}, "ERROR_INVALID_INPUT"),
+        # jqmc rejects it before it accepts its input (a run of no job type and its error record)
+        ("lrdmc-tau", {"num_mcmc_steps": 60, "tau": -0.1, "alat": 0.3}, "ERROR_INVALID_INPUT"),
+    ],
+)
+def test_invalid_input_is_not_retried(jqmc_code, hamiltonian, options, job_type, section, exit_code):
+    """Errors that need a decision are not handled: the work chain stops after one job."""
+    parameters = {"control": {"job_type": job_type}, job_type: section}
     _, node = run_get_node(
         JqmcRestartWorkChain,
         jqmc={
@@ -315,4 +384,5 @@ def test_invalid_input_is_not_retried(jqmc_code, hamiltonian, options):
         },
     )
     assert node.exit_status == JqmcRestartWorkChain.exit_codes.ERROR_UNHANDLED_FAILURE.status
-    assert len(_jobs(node)) == 1
+    (job,) = _jobs(node)
+    assert job.exit_status == JqmcCalculation.exit_codes[exit_code].status

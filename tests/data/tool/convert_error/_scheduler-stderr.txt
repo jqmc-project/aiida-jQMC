@@ -1,0 +1,63 @@
+version = 0.0.0
+git commit = 0000000000000000000000000000000000000000
+HDF5-DIAG: Error detected in HDF5 (1.12.3) thread 0:
+  #000: H5A.c line 288 in H5Acreate2(): invalid location identifier
+    major: Invalid arguments to routine
+    minor: Inappropriate type
+  #001: H5VLint.c line 1749 in H5VL_vol_object(): invalid identifier type to function
+    major: Invalid arguments to routine
+    minor: Inappropriate type
+Traceback (most recent call last):
+  File "/path/to/python/lib/python3.12/site-packages/trexio.py", line 252, in _open
+    raise Error(return_obj)
+trexio.Error: Invalid ID
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/path/to/venv/bin/jqmc-tool", line 8, in <module>
+    sys.exit(tool_main())
+             ^^^^^^^^^^^
+  File "/path/to/jqmc-source/jqmc/_cli_entry.py", line 105, in tool_main
+    return _cli_main()
+           ^^^^^^^^^^^
+  File "/path/to/jqmc-source/jqmc/jqmc_tool.py", line 3816, in _cli_main
+    return _cli()
+           ^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/click/core.py", line 1442, in __call__
+    return self.main(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/click/core.py", line 1363, in main
+    rv = self.invoke(ctx)
+         ^^^^^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/click/core.py", line 1830, in invoke
+    return _process_result(sub_ctx.command.invoke(sub_ctx))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/typer/core.py", line 1119, in invoke
+    return _process_result(sub_ctx.command.invoke(sub_ctx))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/jqmc-source/jqmc/_output_json_tool.py", line 308, in invoke
+    result = super().invoke(ctx)
+             ^^^^^^^^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/typer/_click/core.py", line 748, in invoke
+    return ctx.invoke(self.callback, **ctx.params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/typer/_click/core.py", line 490, in invoke
+    return callback(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/typer/main.py", line 1519, in wrapper
+    return callback(**use_params)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/jqmc-source/jqmc/jqmc_tool.py", line 842, in trexio_convert_to
+    loaded = read_trexio_file(trexio_file, store_tuple=True, twist_ik=None, orbital_selection=orbital_selection)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/jqmc-source/jqmc/trexio_wrapper.py", line 465, in read_trexio_file
+    file_r = trexio.File(
+             ^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/trexio.py", line 146, in __init__
+    self.pytrexio_s = _open(filename, mode, back_end)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/path/to/python/lib/python3.12/site-packages/trexio.py", line 262, in _open
+    raise Error(18) # 18 is an error code for encountering an invalid file
+    ^^^^^^^^^^^^^^^
+trexio.Error: Invalid file

@@ -40,22 +40,18 @@ and metadata into AiiDA data types.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
-import h5py
 import numpy as np
 from aiida import orm
 from aiida.common.constants import elements
-from jqmc._twist_average import is_twist_average_input, load_twist, load_twist_average_input, normalize_twist_weights
+from jqmc import is_twist_average_input, load_twist, load_twist_average_input, normalize_twist_weights
 from jqmc.hamiltonians import Hamiltonian_data
 from jqmc.orbital_tiling import TiledOrbitalSet_data
 
 __all__ = ("inspect_tiled_hamiltonian", "is_tiled_hamiltonian")
 
-_VERSION = re.compile(r"^version\s*=\s*(.+)$", re.MULTILINE)
-_COMMIT = re.compile(r"^git commit\s*=\s*(.+)$", re.MULTILINE)
 # CODATA 2018, in Angstrom. jQMC stores all structure coordinates in Bohr.
 _BOHR_TO_ANGSTROM = 0.529177210903
 
@@ -110,35 +106,27 @@ def _physical_structure(hamiltonian: Hamiltonian_data) -> orm.StructureData:
     return result
 
 
-def _build_info(path: str | Path, stdout: str) -> dict[str, str]:
-    """Prefer immutable file metadata and use the converter banner for a combined twist input."""
-    with h5py.File(path, "r") as handle:
-        version = handle.attrs.get("jqmc_version")
-        commit = handle.attrs.get("jqmc_git_commit")
-    if isinstance(version, bytes):
-        version = version.decode()
-    if isinstance(commit, bytes):
-        commit = commit.decode()
-    version_match = _VERSION.search(stdout)
-    commit_match = _COMMIT.search(stdout)
-    return {
-        "version": str(version or (version_match.group(1).strip() if version_match else "unknown")),
-        "git_commit": str(commit or (commit_match.group(1).strip() if commit_match else "unknown")),
-    }
-
-
 def inspect_tiled_hamiltonian(
     path: str | Path,
     *,
-    stdout: str = "",
-    source: dict[str, Any] | None = None,
-    requested: dict[str, Any] | None = None,
+    build: dict[str, Any],
+    source: dict[str, Any],
+    requested: dict[str, Any],
 ) -> tuple[dict[str, Any], orm.StructureData]:
     """Return converter-owned tiling metadata and the physical QMC structure.
 
     Loading and validation are delegated to the jQMC release that parses the
     HDF5.  A non-tiled result is an error because this function is called only
     for a conversion that explicitly requested ``tiling``.
+
+    Args:
+        path: The converted Hamiltonian.
+        build: ``version`` and ``git_commit`` of the jqmc-tool that converted it (the banner it printed).
+        source: The command, code and inputs of the conversion.
+        requested: The tiling inputs of the conversion as given.
+
+    Raises:
+        ValueError: jQMC cannot read the file back as a tiled Hamiltonian of a periodic physical supercell.
     """
     hamiltonian, sector = _first_hamiltonian(path)
     geminal = hamiltonian.wavefunction_data.geminal_data
@@ -160,9 +148,9 @@ def inspect_tiled_hamiltonian(
 
     metadata: dict[str, Any] = {
         "format": "jqmc-orbital-tiling-v1",
-        "jqmc": _build_info(path, stdout),
-        "source": source or {},
-        "requested": requested or {},
+        "jqmc": build,
+        "source": source,
+        "requested": requested,
         "tiling_matrix": [[int(value) for value in row] for row in orbitals.tiling_matrix],
         "representation": {
             "geminal_type": type(geminal).__name__,

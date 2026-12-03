@@ -1,0 +1,5 @@
+Averaged 2 single-twist Hamiltonian file(s) with uniform weights.
+Averaged variational parameters:
+  /wavefunction_data/jastrow_data/jastrow_two_body_data/jastrow_2b_param
+All other data are copied bitwise from the first input.
+Averaged Hamiltonian data is saved in hamiltonian_data.h5.

@@ -1,0 +1,328 @@
+Program starts 2026-11-25 14:13:34
+
+------------------------------------------------
+      d8b  .d88888b.  888b     d888  .d8888b.   
+      Y8P d88P" "Y88b 8888b   d8888 d88P  Y88b  
+          888     888 88888b.d88888 888    888  
+     8888 888     888 888Y88888P888 888         
+      888 888     888 888 Y888P 888 888         
+      888 888 Y8b 888 888  Y8P  888 888    888  
+      888 Y88b.Y8b88P 888       888 Y88b  d88P  
+      888  "Y888888"  888       888   Y8888P    
+      888        Y8b                            
+     d88P                                       
+   888P                           Made on earth 
+------------------------------------------------
+
+jQMC: Python-based real-space ab-initio Quantum Monte Carlo package.
+version = 0.0.0
+git commit = 0000000000000000000000000000000000000000
+
+Authors: Kosuke Nakano [kousuke_1123@icloud.com]
+
+***The 3-Clause BSD License***
+
+Copyright (C) 2024- Kosuke Nakano
+All rights reserved.
+
+JAX distributed initialization is successful.
+
+*** XLA Global devices recognized by JAX***
+[CpuDevice(id=0), CpuDevice(id=2048)]
+*** XLA Local devices recognized by JAX***
+['Rank 0: [CpuDevice(id=0)]', 'Rank 1: [CpuDevice(id=2048)]']
+
+jax:    0.10.2
+jaxlib: 0.10.2
+numpy:  2.5.4
+python: 3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]
+device info: cpu-2, 1 local devices"
+process_count: 2
+platform: Linux x86_64
+JAX_PLATFORMS=cpu
+Input file = aiida.toml
+
+Input parameters are::
+
+**section:control**
+  job_type=lrdmc-tau
+  verbosity=high
+  restart=False
+  restart_chk=restart.h5
+  hamiltonian_h5=hamiltonian_data.h5
+  max_time=3540
+
+**section:lrdmc-tau**
+  num_mcmc_steps=500
+  tau=0.1
+  alat=0.3
+  num_gfmc_warmup_steps=50
+  num_gfmc_bin_blocks=10
+  num_gfmc_collect_steps=10
+
+JAX backend = cpu.
+Execution backend = XLA + Rust.
+Rust rayon threads = 1 (per MPI rank).
+
+The default value of mcmc_seed = 34456.
+The default value of number_of_walkers = 4.
+The default value of max_restart_chk_size_gb = 10.0.
+***Lattice Regularized diffusion Monte Carlo with a fixed projection time***
+The default value of non_local_move = tmove.
+The default value of atomic_force = False.
+The default value of compute_stress = False.
+The default value of use_swct = False.
+The default value of epsilon_PW = 0.0.
+
+MO orthonormality (SD_data spin-up): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-dn): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-up): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+MO orthonormality (SD_data spin-dn): max|M_ii - 1| = 4.441e-16, max_(i!=j) |M_ij|/sqrt(M_ii M_jj) = 0.000e+00.
+  initial r_up_carts= [[[ 0.17302046  0.14734135  0.45668881]]
+
+ [[ 0.15610496  0.60038109  0.8905837 ]]
+
+ [[-0.07044312  0.52141852  1.40771353]]
+
+ [[-0.73058909  0.3007828   0.75169596]]]
+  initial r_dn_carts = [[[-0.02188678  0.07358559 -1.22437896]]
+
+ [[-0.1274077  -0.15547091 -0.43896035]]
+
+ [[ 0.03271243  0.78763759 -1.23199296]]
+
+ [[-0.09804957  0.25060457 -0.52594733]]]
+  initial r_up_carts.shape = (4, 1, 3)
+  initial r_dn_carts.shape = (4, 1, 3)
+
+The number of MPI process = 2.
+The number of walkers assigned for each MPI process = 4.
+
+==================================================================
+Printing out precision information.
+==================================================================
+Precision: Full Precision (FP64)
+Zone detail:
+  ao_bloch_eval: float64
+  ao_eval: float64
+  ao_grad_lap: float64
+  coulomb: float64
+  det_eval: float64
+  det_grad_lap: float64
+  det_ratio: float64
+  ewald: float64
+  jastrow_eval: float64
+  jastrow_grad_lap: float64
+  jastrow_grad_lap_carry: float64
+  jastrow_ratio: float64
+  local_energy: float64
+  mo_eval: float64
+  mo_grad: float64
+  mo_lap: float64
+  swct: float64
+  tiling_eval: float64
+  tiling_grad: float64
+  tiling_lap: float64
+  wf_eval: float64
+  wf_kinetic: float64
+  wf_ratio: float64
+==================================================================
+
+==================================================================
+Printing out information in hamiltonian_data instance.
+==================================================================
+**Structure_data
+  PBC flag = False
+  --------------------------------------------------
+  element, label, Z, x, y, z in cartesian (Bohr)
+  --------------------------------------------------
+  H, H, 1.0, 0.00000000, 0.00000000, -0.66140414
+  H, H, 1.0, 0.00000000, 0.00000000, 0.66140414
+  --------------------------------------------------
+**Coulomb_potential_data
+  ecp_flag = True
+**SD_data
+  occupied MO rows (up, dn) = (1, 1)
+  num_electron_up = 1
+  num_electron_dn = 1
+  time_reversal = True
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 10)
+**AOs_cart_gto_data**
+  Number of AOs = 10
+  Number of primitive AOs = 24
+  Angular part is the polynomial (Cartesian) function.
+  ------------------------------------
+  **basis set for atom index 1: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 10)
+**AOs_cart_gto_data**
+  Number of AOs = 10
+  Number of primitive AOs = 24
+  Angular part is the polynomial (Cartesian) function.
+  ------------------------------------
+  **basis set for atom index 1: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+**Jastrow_two_body_data
+  Jastrow 2b param = 1.0
+  2b Jastrow functional form is the pade type.
+**Jastrow_three_body_data
+  dim. of jastrow_3b_matrix = (1, 2)
+  j3 part of the jastrow_3b_matrix is symmetric? = True
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 10)
+**AOs_cart_gto_data**
+  Number of AOs = 10
+  Number of primitive AOs = 24
+  Angular part is the polynomial (Cartesian) function.
+  ------------------------------------
+  **basis set for atom index 1: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: H**
+  ------------------------------------
+  H s
+    23.843185 0.0041149
+    10.212443 0.0104644
+    4.374164 0.0280111
+    1.873529 0.0758862
+    0.802465 0.1821062
+    0.343709 0.3485214
+    0.147217 0.3782313
+    0.063055 0.1164241
+  H s
+    0.139013 1.0000000
+  H p
+    0.740212 1.0000000
+==================================================================
+external_control_gfmc.toml is generated. 
+
+Native GFMC projection chunk ENGAGED (driver=t, pbc=False, want_force=False, want_stress=False).
+End compilation of the GFMC projection funciton.
+Elapsed Time = 0.20 sec.
+
+End compilation of the GFMC projection while_loop driver.
+Elapsed Time = 0.08 sec.
+
+[memory] stage=gfmc_t_post_warmup, RSS_peak_max=0.31 GB
+-Start branching-
+  branching step = 0/500: 0.0 %. Elapsed time = 0.0 sec.
+  branching step = 25/500: 5.0 %. Elapsed time = 0.0 sec.
+  branching step = 50/500: 10.0 %. Elapsed time = 0.0 sec.
+  branching step = 75/500: 15.0 %. Elapsed time = 0.1 sec.
+  branching step = 100/500: 20.0 %. Elapsed time = 0.1 sec.
+  branching step = 125/500: 25.0 %. Elapsed time = 0.1 sec.
+  branching step = 150/500: 30.0 %. Elapsed time = 0.1 sec.
+  branching step = 175/500: 35.0 %. Elapsed time = 0.1 sec.
+  branching step = 200/500: 40.0 %. Elapsed time = 0.1 sec.
+  branching step = 225/500: 45.0 %. Elapsed time = 0.2 sec.
+  branching step = 250/500: 50.0 %. Elapsed time = 0.2 sec.
+  branching step = 275/500: 55.0 %. Elapsed time = 0.2 sec.
+  branching step = 300/500: 60.0 %. Elapsed time = 0.2 sec.
+  branching step = 325/500: 65.0 %. Elapsed time = 0.2 sec.
+  branching step = 350/500: 70.0 %. Elapsed time = 0.2 sec.
+  branching step = 375/500: 75.0 %. Elapsed time = 0.2 sec.
+  branching step = 400/500: 80.0 %. Elapsed time = 0.3 sec.
+  branching step = 425/500: 85.0 %. Elapsed time = 0.3 sec.
+  branching step = 450/500: 90.0 %. Elapsed time = 0.3 sec.
+  branching step = 475/500: 95.0 %. Elapsed time = 0.3 sec.
+  branching step = 500/500: 100.0 %. Elapsed time = 0.3 sec.
+
+Delete external_control_gfmc.toml
+Total GFMC time for 500 branching steps =  1.398 sec.
+Pre-compilation time for GFMC =  0.237 sec.
+Net GFMC time without pre-compilations =  1.161 sec.
+Elapsed times per branching, averaged over 500 branching steps.
+  Projection time per branching =  0.262 msec.
+  Time for Observable measurement time per branching =  0.000 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier before branching = 0.02 msec.
+  Time for walker observable collections time per branching =  0.153 msec.
+  Time for walker reconfiguration time per branching =  0.180 msec.
+  Time for misc. (others) = 1.71 msec.
+Survived walkers ratio = 99.33 %
+Average of the number of projections  = 8
+
+[memory] stage=gfmc_t_post_run, RSS_peak_max=0.31 GB
+Dump restart checkpoint file(s) to restart.h5.
+
+Final output(s):
+  Total Energy: E = -1.16688 +- 0.00774 Ha.
+  Variance: Var = 0.07094 +- 0.00247 Ha^2.
+
+Program ends 2026-11-25 14:13:38

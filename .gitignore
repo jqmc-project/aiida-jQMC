@@ -230,3 +230,6 @@ examples/examples_done.txt
 
 # setuptools_scm writes it at build time
 aiida_jqmc/_version.py
+
+# The per-rank logs of the recorded jqmc runs are test data.
+!tests/data/jqmc/*/log_jqmc_mpirank_*.log

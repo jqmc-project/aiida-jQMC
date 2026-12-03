@@ -58,6 +58,6 @@ def parameters_from_toml(source: str | pathlib.Path | dict) -> tuple[dict, dict]
         tuple: ``(parameters, removed)``, ``removed`` being ``{key: value}``.
     """
     data = toml.load(source) if isinstance(source, (str, pathlib.Path)) else copy.deepcopy(source)
-    control = data.get("control", {})
+    control = data["control"]
     removed = {key: control.pop(key) for key in RESERVED_CONTROL_KEYS if key in control}
     return data, removed

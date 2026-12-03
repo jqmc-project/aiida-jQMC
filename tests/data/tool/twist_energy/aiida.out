@@ -1,0 +1,5 @@
+Read restart checkpoint file(s) from mcmc/restart_twists.
+Found 8 twist checkpoints.
+E = -0.6319397056793906 +- 0.005060781811535141 Ha.
+MPC correction: dE_MPC = 0.06567268853257624 +- 0.0013788686808056826 Ha.
+Total Energy (MPC-corrected): E_MPC = -0.5662670171468145 +- 0.006174730172026696 Ha.

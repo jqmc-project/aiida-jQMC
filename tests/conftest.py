@@ -34,6 +34,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import shutil
@@ -44,6 +45,21 @@ import pytest
 pytest_plugins = ["aiida.tools.pytest_fixtures"]
 
 DATA_DIR = pathlib.Path(__file__).parent / "data"
+
+
+def recorded(name: str) -> dict[str, bytes]:
+    """The files a recorded real run left in ``tests/data/<name>`` (e.g. ``jqmc/mcmc``), by file name."""
+    return {path.name: path.read_bytes() for path in sorted((DATA_DIR / name).iterdir())}
+
+
+def read_records(content: bytes) -> list[dict]:
+    """The records of a JSON Lines file."""
+    return [json.loads(line) for line in content.decode().splitlines()]
+
+
+def write_records(records: list[dict]) -> bytes:
+    """JSON Lines as jqmc writes them (NaN and infinity as Python's json module writes them)."""
+    return "".join(json.dumps(record, separators=(",", ":")) + "\n" for record in records).encode()
 
 
 @pytest.fixture(scope="session")
@@ -167,25 +183,33 @@ def jqmc_tool_code(aiida_code_installed, aiida_localhost):
 
 
 def assert_complete(node, job_type: str) -> dict:
-    """The run finished, its output matches the schema, and every printed number was extracted."""
-    import json
-
+    """The run finished, and its output (and for VMC every step record read again from the results file) matches the
+    schema."""
     import jsonschema
 
-    from aiida_jqmc.schemas import output_parameters_schema
+    from aiida_jqmc.schemas import output_parameters_schema, vmc_step_schema
+    from aiida_jqmc.statistics import vmc_steps
 
     assert node.is_finished_ok, (node.exit_status, node.exit_message)
     out = node.outputs.output_parameters.get_dict()
     schema = output_parameters_schema(job_type)
     jsonschema.validate(json.loads(json.dumps(out)), schema, cls=jsonschema.Draft202012Validator)
-    assert out["unparsed_numeric_lines"] == [], out["unparsed_numeric_lines"]
+    if job_type == "vmc":
+        from aiida.orm.implementation.utils import clean_value
+
+        from aiida_jqmc.parsers.jqmc import finite_or_none
+
+        steps = vmc_steps(node)
+        assert len(steps) == out["num_steps"]
+        # as stored: AiiDA keeps 15 significant digits of a float, and the plugin stores a non-finite value as None
+        assert (clean_value(finite_or_none(steps[-1], "", [])) if steps else None) == out["last_step"]
+        for step in steps:
+            jsonschema.validate(json.loads(json.dumps(step)), vmc_step_schema(), cls=jsonschema.Draft202012Validator)
     return out
 
 
 def assert_tool_complete(node) -> dict:
     """The jqmc-tool run finished and its output_parameters (if any) match the schema."""
-    import json
-
     import jsonschema
 
     from aiida_jqmc.schemas import tool_commands_with_parameters, tool_output_parameters_schema
@@ -198,6 +222,33 @@ def assert_tool_complete(node) -> dict:
     schema = tool_output_parameters_schema(command)
     jsonschema.validate(json.loads(json.dumps(out)), schema, cls=jsonschema.Draft202012Validator)
     return out
+
+
+def jqmc_remote_folder(computer, hamiltonian, path, parameters: dict | None = None, finished: bool = True, **outputs):
+    """The ``remote_folder`` of a stored JqmcCalculation started from ``hamiltonian`` (MCMC by default), finished
+    successfully with the ``output_parameters`` ``outputs`` when ``finished``, else not finished."""
+    from aiida import orm
+    from aiida.common.links import LinkType
+    from aiida.engine import ProcessState
+
+    parameters = parameters or {"control": {"job_type": "mcmc"}, "mcmc": {"num_mcmc_steps": 60}}
+    node = orm.CalcJobNode(computer=computer, process_type="aiida.calculations:jqmc.jqmc")
+    node.set_option("resources", {"num_machines": 1, "num_mpiprocs_per_machine": 2})
+    node.set_option("withmpi", True)
+    node.set_option("output_filename", "aiida.out")
+    node.base.links.add_incoming(orm.Dict(parameters).store(), link_type=LinkType.INPUT_CALC, link_label="parameters")
+    node.base.links.add_incoming(hamiltonian.store(), link_type=LinkType.INPUT_CALC, link_label="hamiltonian")
+    if finished:
+        node.set_process_state(ProcessState.FINISHED)
+        node.set_exit_status(0)
+    node.store()
+    if finished:
+        output = orm.Dict({"job_type": parameters["control"]["job_type"], **outputs})
+        output.base.links.add_incoming(node, link_type=LinkType.CREATE, link_label="output_parameters")
+        output.store()
+    remote = orm.RemoteData(computer=computer, remote_path=str(path))
+    remote.base.links.add_incoming(node, link_type=LinkType.CREATE, link_label="remote_folder")
+    return remote.store()
 
 
 @pytest.fixture

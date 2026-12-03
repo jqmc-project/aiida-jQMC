@@ -1,0 +1,632 @@
+Program starts 2026-11-26 01:14:03
+
+------------------------------------------------
+      d8b  .d88888b.  888b     d888  .d8888b.   
+      Y8P d88P" "Y88b 8888b   d8888 d88P  Y88b  
+          888     888 88888b.d88888 888    888  
+     8888 888     888 888Y88888P888 888         
+      888 888     888 888 Y888P 888 888         
+      888 888 Y8b 888 888  Y8P  888 888    888  
+      888 Y88b.Y8b88P 888       888 Y88b  d88P  
+      888  "Y888888"  888       888   Y8888P    
+      888        Y8b                            
+     d88P                                       
+   888P                           Made on earth 
+------------------------------------------------
+
+jQMC: Python-based real-space ab-initio Quantum Monte Carlo package.
+version = 0.0.0
+git commit = 0000000000000000000000000000000000000000
+
+Authors: Kosuke Nakano [kousuke_1123@icloud.com]
+
+***The 3-Clause BSD License***
+
+Copyright (C) 2024- Kosuke Nakano
+All rights reserved.
+
+JAX distributed initialization is successful.
+
+*** XLA Global devices recognized by JAX***
+[CpuDevice(id=0), CpuDevice(id=2048)]
+*** XLA Local devices recognized by JAX***
+['Rank 0: [CpuDevice(id=0)]', 'Rank 1: [CpuDevice(id=2048)]']
+
+Input file = aiida.toml
+
+Input parameters are::
+
+**section:control**
+  job_type=vmc
+  restart=True
+  restart_chk=restart.h5
+  hamiltonian_h5=hamiltonian_data.h5
+  max_time=3540
+
+**section:vmc**
+  num_opt_steps=34
+  num_mcmc_steps=20
+  num_mcmc_per_measurement=4
+  num_mcmc_warmup_steps=5
+  num_mcmc_bin_blocks=5
+  wf_dump_freq=2
+  opt_J1_param=False
+  opt_J2_param=True
+  opt_J3_param=False
+  optimizer_kwargs={'method': 'sr', 'use_lm': False, 'delta': 0.8}
+
+JAX backend = cpu.
+Execution backend = XLA + Rust.
+Rust rayon threads = 1 (per MPI rank).
+
+The default value of verbosity = low.
+The default value of max_restart_chk_size_gb = 10.0.
+***WF optimization with Variational Monte Carlo***
+The default value of opt_geminal = False.
+The default value of fix_geminal_rank = 0.
+The default value of opt_J3_basis_exp = False.
+The default value of opt_J3_basis_coeff = False.
+The default value of opt_lambda_basis_exp = False.
+The default value of opt_lambda_basis_coeff = False.
+The default value of opt_JDTN_u_param = True.
+The default value of opt_JDTN_chi_param = True.
+The default value of opt_JDTN_f_param = True.
+
+Read restart checkpoint file(s) from restart.h5.
+The value of mcmc_seed = 34456 (restored from the checkpoint).
+The value of number_of_walkers = 2 (restored from the checkpoint).
+The value of Dt = 2.0 (restored from the checkpoint).
+The value of epsilon_AS = 0.0 (restored from the checkpoint).
+The value of mpc = False (restored from the checkpoint).
+The value of mpc_cutoff = 30.0 (restored from the checkpoint).
+The number of MPI process = 2.
+The number of walkers assigned for each MPI process = 2.
+==================================================================
+Printing out precision information.
+==================================================================
+Precision: Full Precision (FP64)
+==================================================================
+
+==================================================================
+Printing out information in hamiltonian_data instance.
+==================================================================
+**Structure_data
+  PBC flag = True
+  vec A = [6.6329 0.     0.    ] Bohr
+  vec B = [0.     6.6329 0.    ] Bohr
+  vec C = [0.     0.     6.6329] Bohr
+  --------------------------------------------------
+  element, label, Z, x, y, z in cartesian (Bohr)
+  --------------------------------------------------
+  Li, Li, 3.0, 0.00000000, 0.00000000, 0.00000000
+  Li, Li, 3.0, 3.31645000, 3.31645000, 3.31645000
+  --------------------------------------------------
+**Coulomb_potential_data
+  ecp_flag = True
+**Ewald_data
+  eta = 0.488146 Bohr^-1
+  r_real_cut = 9.8301 Bohr
+  g_max = 4.6848 Bohr^-1
+  N_real_images = 57
+  N_g = 484
+  ii_energy = -0.5486640006 Ha
+**SD_data
+  occupied MO rows (up, dn) = (1, 1)
+  num_electron_up = 1
+  num_electron_dn = 1
+  time_reversal = True
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 42)
+**AOs_cart_pgto_data**
+  Number of AOs = 42
+  Number of primitive AOs = 10857
+  Angular part is the polynomial (Cartesian) function.
+  Number of lattice image cells = 1331
+  max |n_a|, |n_b|, |n_c| over image indices = 6
+  image truncation tolerance = 1.000e-07
+  ------------------------------------
+  **basis set for atom index 1: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 42)
+**AOs_cart_pgto_data**
+  Number of AOs = 42
+  Number of primitive AOs = 10857
+  Angular part is the polynomial (Cartesian) function.
+  Number of lattice image cells = 1331
+  max |n_a|, |n_b|, |n_c| over image indices = 6
+  image truncation tolerance = 1.000e-07
+  ------------------------------------
+  **basis set for atom index 1: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+**Jastrow_two_body_data
+  Jastrow 2b param = 0.19491256046550015
+  2b Jastrow functional form is the pade type.
+==================================================================
+The chosen optimizer is 'sr'.
+  The homemade 'SR (aka natural gradient)' optimizer is used for wavefunction optimization.
+  Hyperparameters: asr_fallback_gamma=0.1, asr_gamma_max=0.5, cg_flag=True, cg_max_iter=10000, cg_tol=1e-05, delta=0.8, epsilon=0.001, lm_cond=0.001, lm_reference_weight_min=0.9, lm_subspace_dim=0, method=sr, use_device_optimizer=False, use_lm=False
+
+external_control_opt.toml is generated. 
+
+==================================================================
+Optimization step = 7/40.
+==================================================================
+Sampling steps this iteration = 20.
+Warmup steps = 5.
+Bin blocks = 5.
+
+external_control_mcmc.toml is generated. 
+
+Start compilation of the MCMC_update funciton.
+End compilation of the MCMC_update funciton.
+Elapsed Time = 4.56 sec.
+
+Start MCMC
+  Progress: MCMC step = 0/20: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 1/20: 5.0 %. Elapsed time = 0.6 sec.
+  Progress: MCMC step = 2/20: 10.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 3/20: 15.0 %. Elapsed time = 0.7 sec.
+  Progress: MCMC step = 4/20: 20.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 5/20: 25.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 6/20: 30.0 %. Elapsed time = 0.8 sec.
+  Progress: MCMC step = 7/20: 35.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 8/20: 40.0 %. Elapsed time = 0.9 sec.
+  Progress: MCMC step = 9/20: 45.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 10/20: 50.0 %. Elapsed time = 1.0 sec.
+  Progress: MCMC step = 11/20: 55.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 12/20: 60.0 %. Elapsed time = 1.1 sec.
+  Progress: MCMC step = 13/20: 65.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 14/20: 70.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 15/20: 75.0 %. Elapsed time = 1.2 sec.
+  Progress: MCMC step = 16/20: 80.0 %. Elapsed time = 1.3 sec.
+  Progress: MCMC step = 17/20: 85.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 18/20: 90.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 19/20: 95.0 %. Elapsed time = 1.4 sec.
+  Progress: MCMC step = 20/20: 100.0 %. Elapsed time = 1.5 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 20 steps. = 7.91 sec.
+Pre-compilation time for MCMC = 4.56 sec.
+Net total time for MCMC = 3.35 sec.
+Elapsed times per MCMC step, averaged over 20 steps.
+  Time for MCMC update = 5.64 msec.
+  Time for computing e_L = 6.53 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 41.03 msec.
+  Time for computing de_L/dc = 0.00 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.54 msec.
+  Time for misc. (others) = 113.68 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 90.31 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.54 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -0.78247 +- 0.00952 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 1.
+Number of real optimization coordinates = 1.
+  SR solve: regime=wide, method=CG, iterations=1, residual=0.000000e+00, tolerance=1.270818e-08, converged=True.
+------------------------------------------------------------------
+Max generalized force = 0.0004 +- 0.0046 Ha/a.u.
+Max generalized force signal-to-noise = 0.088.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 1.
+np.count_nonzero(theta) = 1.
+max. and min. of |theta| are 0.0031901814420430014 and 0.0031901814420430014.
+  [SR update] - block=j2_param size=1  ||delta_p||=3.190e-03  max|delta_p|=3.190e-03  max|applied update|=3.190e-03
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+==================================================================
+Optimization step = 8/40.
+==================================================================
+Sampling steps this iteration = 20.
+Warmup steps = 5.
+Bin blocks = 5.
+
+external_control_mcmc.toml is generated. 
+
+Skipping compilation (JAX cache is warm from previous run).
+
+Start MCMC
+  Progress: MCMC step = 0/20: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 1/20: 5.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 2/20: 10.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 3/20: 15.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 4/20: 20.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 5/20: 25.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 6/20: 30.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 7/20: 35.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 8/20: 40.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 9/20: 45.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 10/20: 50.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 11/20: 55.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 12/20: 60.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 13/20: 65.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 14/20: 70.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 15/20: 75.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 16/20: 80.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 17/20: 85.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 18/20: 90.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 19/20: 95.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 20/20: 100.0 %. Elapsed time = 0.4 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 20 steps. = 0.66 sec.
+Pre-compilation time for MCMC = 0.00 sec.
+Net total time for MCMC = 0.66 sec.
+Elapsed times per MCMC step, averaged over 20 steps.
+  Time for MCMC update = 3.08 msec.
+  Time for computing e_L = 4.75 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 10.10 msec.
+  Time for computing de_L/dc = 0.00 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.00 msec.
+  Time for misc. (others) = 15.03 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 92.19 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.62 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -0.77283 +- 0.00908 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 1.
+Number of real optimization coordinates = 1.
+  SR solve: regime=wide, method=CG, iterations=1, residual=0.000000e+00, tolerance=3.151963e-07, converged=True.
+------------------------------------------------------------------
+Max generalized force = 0.0136 +- 0.0091 Ha/a.u.
+Max generalized force signal-to-noise = 1.505.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 1.
+np.count_nonzero(theta) = 1.
+max. and min. of |theta| are 0.058206622805434795 and 0.058206622805434795.
+  [SR update] - block=j2_param size=1  ||delta_p||=5.821e-02  max|delta_p|=5.821e-02  max|applied update|=5.821e-02
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_8.h5.
+
+==================================================================
+Optimization step = 9/40.
+==================================================================
+Sampling steps this iteration = 20.
+Warmup steps = 5.
+Bin blocks = 5.
+
+external_control_mcmc.toml is generated. 
+
+Skipping compilation (JAX cache is warm from previous run).
+
+Start MCMC
+  Progress: MCMC step = 0/20: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 1/20: 5.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 2/20: 10.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 3/20: 15.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 4/20: 20.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 5/20: 25.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 6/20: 30.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 7/20: 35.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 8/20: 40.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 9/20: 45.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 10/20: 50.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 11/20: 55.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 12/20: 60.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 13/20: 65.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 14/20: 70.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 15/20: 75.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 16/20: 80.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 17/20: 85.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 18/20: 90.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 19/20: 95.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 20/20: 100.0 %. Elapsed time = 0.4 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 20 steps. = 0.67 sec.
+Pre-compilation time for MCMC = 0.00 sec.
+Net total time for MCMC = 0.67 sec.
+Elapsed times per MCMC step, averaged over 20 steps.
+  Time for MCMC update = 3.10 msec.
+  Time for computing e_L = 4.79 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 10.08 msec.
+  Time for computing de_L/dc = 0.00 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.00 msec.
+  Time for misc. (others) = 15.45 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 89.38 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.63 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -0.76080 +- 0.00262 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 1.
+Number of real optimization coordinates = 1.
+  SR solve: regime=wide, method=CG, iterations=1, residual=3.469447e-18, tolerance=2.558514e-08, converged=True.
+------------------------------------------------------------------
+Max generalized force = 0.0008 +- 0.0042 Ha/a.u.
+Max generalized force signal-to-noise = 0.184.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 1.
+np.count_nonzero(theta) = 1.
+max. and min. of |theta| are 0.006698551931258317 and 0.006698551931258317.
+  [SR update] - block=j2_param size=1  ||delta_p||=6.699e-03  max|delta_p|=6.699e-03  max|applied update|=6.699e-03
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+==================================================================
+Optimization step = 10/40.
+==================================================================
+Sampling steps this iteration = 20.
+Warmup steps = 5.
+Bin blocks = 5.
+
+external_control_mcmc.toml is generated. 
+
+Skipping compilation (JAX cache is warm from previous run).
+
+Start MCMC
+  Progress: MCMC step = 0/20: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 1/20: 5.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 2/20: 10.0 %. Elapsed time = 0.0 sec.
+  Progress: MCMC step = 3/20: 15.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 4/20: 20.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 5/20: 25.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 6/20: 30.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 7/20: 35.0 %. Elapsed time = 0.1 sec.
+  Progress: MCMC step = 8/20: 40.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 9/20: 45.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 10/20: 50.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 11/20: 55.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 12/20: 60.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 13/20: 65.0 %. Elapsed time = 0.2 sec.
+  Progress: MCMC step = 14/20: 70.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 15/20: 75.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 16/20: 80.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 17/20: 85.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 18/20: 90.0 %. Elapsed time = 0.3 sec.
+  Progress: MCMC step = 19/20: 95.0 %. Elapsed time = 0.4 sec.
+  Progress: MCMC step = 20/20: 100.0 %. Elapsed time = 0.4 sec.
+End MCMC
+
+Delete external_control_mcmc.toml
+Total elapsed time for MCMC 20 steps. = 0.63 sec.
+Pre-compilation time for MCMC = 0.00 sec.
+Net total time for MCMC = 0.63 sec.
+Elapsed times per MCMC step, averaged over 20 steps.
+  Time for MCMC update = 3.13 msec.
+  Time for computing e_L = 4.78 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 10.21 msec.
+  Time for computing de_L/dc = 0.00 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier after MCMC update = 0.00 msec.
+  Time for misc. (others) = 13.53 msec.
+Average of walker weights is 1.000. Ideal is ~ 0.800. Adjust epsilon_AS.
+Acceptance ratio is 91.56 %.  Ideal is ~ 50.00%. Adjust Dt.
+
+[memory] stage=mcmc_post_run, RSS_peak_max=0.63 GB
+Total Energy before update of wavefunction.
+------------------------------------------------------------------
+E = -0.76843 +- 0.01177 Ha
+------------------------------------------------------------------
+
+Number of variational parameters = 1.
+Number of real optimization coordinates = 1.
+  SR solve: regime=wide, method=CG, iterations=1, residual=0.000000e+00, tolerance=1.729360e-07, converged=True.
+------------------------------------------------------------------
+Max generalized force = 0.005 +- 0.012 Ha/a.u.
+Max generalized force signal-to-noise = 0.471.
+SR solver path: regime=wide, method=CG, backend=CPU/MPI
+------------------------------------------------------------------
+theta.size = 1.
+np.count_nonzero(theta) = 1.
+max. and min. of |theta| are 0.04407297254576967 and 0.04407297254576967.
+  [SR update] - block=j2_param size=1  ||delta_p||=4.407e-02  max|delta_p|=4.407e-02  max|applied update|=4.407e-02
+Updating parameters with optimizer 'sr'.
+Wavefunction has been updated. Optimization loop is done.
+
+Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_10.h5.
+
+==================================================================
+Optimization step = 11/40.
+==================================================================
+Sampling steps this iteration = 20.
+Warmup steps = 5.
+Bin blocks = 5.
+

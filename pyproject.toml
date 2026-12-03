@@ -29,9 +29,15 @@ dependencies = [
     # >= 2.8: BaseRestartWorkChain aborts on an unhandled failure (`on_unhandled_failure`, default 'abort')
     # instead of resubmitting it once with the same inputs.
     "aiida-core>=2.8,<3",
-    # The lower bound is the first public jqmc release that has what the plugin imports
-    # (jqmc.output_parser, orbital tiling); v0.2.2 does not.
-    "jqmc>=0.3.0a1",
+    # The lower bound is the first jqmc that writes the results files the parsers read
+    # (jqmc_output.jsonl with its twist and MPC fields, jqmc_output_mpirank_N.jsonl, and
+    # jqmc_tool_output.jsonl with a record for every jqmc-tool command the plugin runs), has
+    # their public reader jqmc.output_json with the per-rank file names, records an error before
+    # the run starts (a run with job_type null and its error record), reads a file whose last
+    # line was cut off by a kill, reads jqmc_output.jsonl in `vmc analyze-output` and exports
+    # the readers of twist-averaged inputs (jqmc.is_twist_average_input, load_twist,
+    # load_twist_average_input, normalize_twist_weights): 0.3.0a2.
+    "jqmc>=0.3.0a2",
     "toml",
     # Imported directly (tiling, statistics); jqmc requires both as well.
     "h5py",

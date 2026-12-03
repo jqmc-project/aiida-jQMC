@@ -11,16 +11,19 @@ Hamiltonian, or the post-processing of checkpoints written by
 
 | command | reads | produces |
 |---|---|---|
-| `trexio convert-to` | `input_file` (a TREXIO file) | `output_hamiltonian` |
+| `trexio convert-to` | `input_file` (a TREXIO file) | `output_hamiltonian`; `output_parameters` with `orbital_selection` |
 | `trexio show-info`, `hamiltonian show-info` | `input_file` (a TREXIO or Hamiltonian file) | `output_parameters` (the system summary) |
 | `hamiltonian to-xyz` | `input_file` (a Hamiltonian) | `output_structure` |
-| `vmc analyze-output` | the jqmc stdout of each `parent_folders` entry, in key order | `output_graph` with `-s` |
+| `vmc analyze-output` | the results file of MPI rank 0 (`jqmc_output.jsonl`, or `jqmc_output_mpirank_0.jsonl` with a per-rank verbosity) of each `parent_folders` entry (a `JqmcCalculation` `remote_folder`), in key order | `output_graph` with `-s` |
 | `vmc average-wf` | the Hamiltonian files of the optimization steps, one per `input_files` entry, in key order | `output_hamiltonian` (the average) |
-| `qe` | a Quantum ESPRESSO output directory: one `parent_folders` entry or `input_folder`, and `save_path` | `output_hamiltonian` |
+| `qe` | a Quantum ESPRESSO output directory: one `parent_folders` entry or `input_folder`, and optionally `save_path` | `output_hamiltonian`; `output_parameters` with `orbital_selection` |
 | `hamiltonian conv-wf` | `input_file` (a Hamiltonian) | `output_hamiltonian` |
-| `mcmc compute-energy`, `lrdmc compute-energy` | one `parent_folders` entry | `output_parameters` |
-| `mcmc compute-force`, `lrdmc compute-force` | one `parent_folders` entry | `output_parameters` |
-| `lrdmc extrapolate-energy` | one `parent_folders` entry per lattice spacing | `output_parameters` |
+| `mcmc compute-energy`, `lrdmc compute-energy` | one `parent_folders` entry (a `JqmcCalculation` `remote_folder`) | `output_parameters` |
+| `mcmc compute-force`, `lrdmc compute-force` | one `parent_folders` entry (a `JqmcCalculation` `remote_folder`) | `output_parameters` |
+| `lrdmc extrapolate-energy` | one `parent_folders` entry (a `JqmcCalculation` `remote_folder`) per lattice spacing | `output_parameters` |
+
+The input validator rejects any other input port, e.g. `save_path` for a
+subcommand other than `qe`.
 
 ## Options
 
@@ -37,11 +40,13 @@ The plugin chooses nothing here: Jastrow parameters, projection kinds,
 warmup and binning are the caller's decisions. It sets only the output file
 (`-o`) of the conversions and `to-xyz`. With `-s`/`--save-graph`
 (`analyze-output`, `extrapolate-energy`) the graph is stored as
-`output_graph`, in the format of the given suffix. Options that open a window
+`output_graph`, in the format of the suffix of the given file name, which is
+required (e.g. `{"-s": "vmc.png"}`). Options that open a window
 (`-g`/`--plot-graph`, `-p`/`--plot_graph` of `analyze-output`) are rejected.
 
-`vmc analyze-output` tabulates what the VMC calculations already report in
-`output_parameters["steps"]`; use it for its graph.
+`vmc analyze-output` tabulates the optimization steps of the results files of
+the VMC calculations, as `aiida_jqmc.statistics.vmc_steps` returns them; use it
+for its graph.
 
 ### Orbital tiling
 
@@ -54,12 +59,14 @@ builder.supertwist = orm.List([0.22, 0.13, 0.09])  # one sector
 builder.twist_average = orm.Bool(True)  # weighted ensemble
 ```
 
-`tiling` contains either three diagonal integers or nine row-major integers.
-It must be non-singular. `supertwist` contains three finite fractional
+`tiling` contains either three diagonal integers or nine row-major integers,
+and must be non-singular. `supertwist` contains three finite fractional
 supercell coordinates, requires `tiling`, and is mutually exclusive with
-`twist_average`. AiiDA serializes each matrix or vector as one argv element,
-for example `--tiling`, `"2 1 1 1 1 1 3 2 1"`; quote characters are not part
-of the value.
+`twist_average`. jqmc-tool checks these rules; the plugin passes the inputs
+as given, and a selection jqmc-tool rejects ends with exit status 313,
+`ERROR_TILING_CONVERSION_FAILED`, and its message. AiiDA serializes each
+matrix or vector as one argv element, for example `--tiling`,
+`"2 1 1 1 1 1 3 2 1"`; quote characters are not part of the value.
 
 The converter checks the source k-point cosets. A nontrivial Gamma supercell
 still needs the complete primitive k-point coset. AiiDA neither fills missing
@@ -75,8 +82,8 @@ The six source/sector routes use the same ports:
 
 For QE, `options` selects `--kind` from `pw`, `bspline`, `pgto` and
 `pgto+pw`. For TREXIO, the converter preserves the Cartesian or spherical GTO
-form; `--ao-conv-to` is rejected for tiled input. `pgto+bspline` and tiled
-`-j3 mo` are unsupported and fail explicitly. Without these three inputs, the
+form; jqmc-tool rejects `--ao-conv-to` for tiled input. `pgto+bspline` and tiled
+`-j3 mo` are unsupported and fail explicitly in jqmc-tool. Without these three inputs, the
 conversion is untiled. `--tiling`, `--supertwist` and `--twist-average` are
 given only through these inputs; in `options` they are rejected.
 
@@ -87,6 +94,47 @@ The tiled conversions through AiiDA are validated against the direct
 Tiling ends at conversion. Do not add `tiling` or `supertwist` to the QMC
 TOML: `JqmcCalculation` receives the converted HDF5 as its `hamiltonian`
 input, as usual.
+
+### Orbital selection
+
+`qe` and `trexio convert-to` take `orbital_selection`, the rule by which jQMC
+selects the occupied orbitals of the mean-field source:
+
+```python
+builder.orbital_selection = orm.Str("occupation")
+```
+
+| value | orbitals selected | fractional occupations |
+|---|---|---|
+| `integer` | the orbitals with occupation 1 | refused |
+| `occupation` | for each spin, the `N_up` (`N_down`) orbitals of largest occupation clipped to [0, 1], ties in source order | accepted, with warnings |
+
+Without the input, `--orbital-selection` is not passed and jQMC applies its
+default, `integer`; jqmc-tool rejects any other value. `occupation` converts a smeared (metallic) source into a
+fixed-electron-number trial state; for integer occupations it selects the same
+orbitals as `integer`. The electron numbers come from the source metadata, and
+jQMC refuses a source whose spin populations are not integers. The selection
+applies to every route of the table above (untiled, twist-averaged, tiled).
+`--orbital-selection` is given only through this input; in `options` it is
+rejected, as are the other conversion selectors.
+
+With `orbital_selection`, the conversion also has `output_parameters`. Its
+`orbital_selection` field records the value and, for each warning jQMC can
+emit, whether it was emitted and the warning lines (each names the twist, spin
+and source bands concerned):
+
+`selected_not_fully_occupied`
+: a selected orbital is not fully occupied;
+
+`fully_occupied_not_selected`
+: a fully occupied orbital is not selected;
+
+`equal_occupations_split`
+: the selection boundary separates orbitals of equal occupation, so the
+  choice is not unique.
+
+The plugin reports the warnings and does not judge them: the conversion
+succeeds when jQMC writes the Hamiltonian.
 
 ## Files
 
@@ -102,7 +150,8 @@ input, as usual.
   `jqmc-tool` refuses files that are not steps of one optimization.
 
 `parent_folders` (post-processing)
-: The `remote_folder` of a `JqmcCalculation`. Its checkpoint `restart.h5` is
+: The `remote_folder` of a `JqmcCalculation` (nothing else: the plugin reads
+  the checkpoint layout and the results file name from that calculation). Its checkpoint `restart.h5` is
   linked as `<key>/restart.h5` and passed as the argument, in key order; for a
   twist-averaged parent, its checkpoint directory `restart_twists` is linked
   instead. For
@@ -151,24 +200,38 @@ For a tiled conversion, `physical_structure` is the supercell structure read
 back from that HDF5 with jQMC's loader. `conversion_metadata` records the
 actual tiling matrix, representation and primitive block types, selected
 supertwists, raw and normalized sector weights, electron counts, J3 basis,
-jQMC build, source node UUID and Code UUID. These are output nodes of the
+jQMC build (the version and git commit jqmc-tool printed), source node UUID and Code UUID. These are output nodes of the
 conversion CalcJob, while AiiDA's normal input links retain the primitive
 source. The primitive input structure is never presented as the structure of
 the QMC result.
 
-`output_parameters` (post-processing) is what
-`jqmc.output_parser` extracts from the stdout:
-`parse_tool_energy`, `parse_tool_force` or `parse_lrdmc_extrapolation`, plus
-`exception` when jqmc-tool reported one.
+Every subcommand appends one record to `jqmc_tool_output.jsonl`, which the job
+retrieves: `result` when the command completed, `error` when it failed, with its
+exception, or with type `Exit` and the printed message when jqmc-tool refused
+its input (an `Error: ...` line). The parser requires that record: a job without
+it did not give its result. It parses no text, except the orbital-selection
+warnings of a conversion, which jqmc-tool only logs. A job runs one command, so
+the file holds one record; a file with more is an error. The record of a command
+whose result is a file (the conversions, `hamiltonian to-xyz`, `vmc average-wf`)
+or a table (`vmc analyze-output`) holds no values: the file, or the graph, is the
+result.
+
+`output_parameters` (post-processing and `show-info`) are the fields of the
+record (energy, forces, extrapolation or the system summary), `environment`
+(the version and git commit of the jqmc-tool that ran) and `exception`, the
+exception of an error record (`None` for a result). A conversion given
+`orbital_selection` has `output_parameters` too, with the `orbital_selection`
+field described above.
 
 | status | label | meaning |
 |---|---|---|
 | 301 | `ERROR_OUTPUT_STDOUT_MISSING` | the stdout was not retrieved |
-| 303 | `ERROR_TOOL_FAILED` | jqmc-tool reported an error or raised an exception |
-| 305 | `ERROR_NOT_STARTED` | jqmc-tool wrote nothing |
-| 312 | `ERROR_OUTPUT_MISSING` | jqmc-tool ended without its result (no Hamiltonian, energy, forces or extrapolation) |
+| 303 | `ERROR_TOOL_FAILED` | jqmc-tool wrote an error record: it raised an exception, or refused its input (type `Exit`, its `Error: ...` message) |
+| 305 | `ERROR_NOT_STARTED` | jqmc-tool printed nothing on its stdout and gave no result |
+| 307 | `ERROR_OUTPUT_MALFORMED` | `jqmc_tool_output.jsonl` is not the record of one command: it holds more than one record (e.g. a repeated submission ran two jobs in the job directory), or a line that is not JSON |
+| 312 | `ERROR_OUTPUT_MISSING` | jqmc-tool ended without its result (no record, no Hamiltonian, energy, forces or extrapolation) |
 | 313 | `ERROR_TILING_CONVERSION_FAILED` | jQMC rejected a tiled source, coset or option combination; the converter message is retained |
-| 314 | `ERROR_TILING_OUTPUT_INVALID` | jQMC could not deserialize the tiled Hamiltonian that the converter wrote; it is not stored as `output_hamiltonian` |
+| 314 | `ERROR_TILING_OUTPUT_INVALID` | jQMC could not read the Hamiltonian that the converter wrote back as tiled (a `ValueError`, or an `OSError` of HDF5 for a file it cannot open); it is not stored as `output_hamiltonian` |
 
 As for `JqmcCalculation`, a verdict set by the scheduler (e.g. the wall time) is
 kept.

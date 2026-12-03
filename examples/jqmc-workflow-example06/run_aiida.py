@@ -38,7 +38,7 @@ import sys
 from pathlib import Path
 
 import h5py
-from jqmc._twist_average import is_twist_average_input
+from jqmc import is_twist_average_input
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _runner import EXAMPLES, file, jqmc, orm, shell, tool

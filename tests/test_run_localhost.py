@@ -40,6 +40,9 @@ import pytest
 from aiida import orm
 from aiida.engine import run_get_node
 from aiida.plugins import CalculationFactory
+from jqmc.output_json import OUTPUT_FILENAME, output_filename, rank_log_filename
+
+from aiida_jqmc.statistics import vmc_steps
 
 JqmcCalculation = CalculationFactory("jqmc.jqmc")
 
@@ -100,14 +103,16 @@ def test_mcmc_restart_chain(jqmc_code, hamiltonian, options):
         assert os.path.isfile(checkpoint)
         assert not os.path.islink(checkpoint)
 
-    with pytest.raises(ValueError, match="number of MPI processes"):
-        run_get_node(
-            JqmcCalculation,
-            code=jqmc_code,
-            parameters=_mcmc(20),
-            parent_folder=third.outputs.remote_folder,
-            metadata={"options": {**options, "resources": {"num_machines": 1, "num_mpiprocs_per_machine": 1}}},
-        )
+    # The checkpoint is stored per MPI rank: jqmc rejects a restart on another number of processes.
+    _, other = run_get_node(
+        JqmcCalculation,
+        code=jqmc_code,
+        parameters=_mcmc(20),
+        parent_folder=third.outputs.remote_folder,
+        metadata={"options": {**options, "resources": {"num_machines": 1, "num_mpiprocs_per_machine": 1}}},
+    )
+    assert other.exit_status == JqmcCalculation.exit_codes.ERROR_INVALID_INPUT.status, other.exit_message
+    assert "Restart MPI size mismatch" in other.exit_message
 
 
 def test_mcmc_stopped_before_warmup_ends(jqmc_code, hamiltonian, options):
@@ -158,7 +163,8 @@ def test_vmc_then_lrdmc(jqmc_code, hamiltonian, options):
         metadata={"options": options},
     )
     assert second.is_finished_ok
-    assert [s["step"] for s in second.outputs.output_parameters["steps"]] == [3, 4]
+    assert [s["step"] for s in vmc_steps(second)] == [3, 4]  # step numbers are cumulative across restarts
+    assert second.outputs.output_parameters["num_steps"] == 2
     assert second.outputs.output_hamiltonian.filename == "hamiltonian_data_opt_step_4.h5"
 
     lrdmc = {
@@ -184,16 +190,57 @@ def test_vmc_then_lrdmc(jqmc_code, hamiltonian, options):
 
 
 def test_invalid_input_exit_code(jqmc_code, hamiltonian, options):
-    """jqmc's own input check (num_gfmc_warmup_steps below its minimum) maps to ERROR_INVALID_INPUT."""
-    parameters = {
-        "control": {"job_type": "lrdmc-bra"},
-        "lrdmc-bra": {"num_mcmc_steps": 60, "num_mcmc_per_measurement": 40, "num_gfmc_warmup_steps": 10},
-    }
+    """jqmc's own input check (fewer steps than warmup steps) maps to ERROR_INVALID_INPUT."""
     _, node = run_get_node(
         JqmcCalculation,
         code=jqmc_code,
-        parameters=orm.Dict(parameters),
+        parameters=_mcmc(20, num_mcmc_warmup_steps=30),
         hamiltonian=hamiltonian,
         metadata={"options": options},
     )
     assert node.exit_status == JqmcCalculation.exit_codes.ERROR_INVALID_INPUT.status
+    assert "num_mcmc_steps should be larger than num_mcmc_warmup_steps" in node.exit_message
+
+
+def test_input_rejected_before_the_run_starts(jqmc_code, hamiltonian, options):
+    """jqmc rejects an invalid tau before it accepts its input: a run of no job type with its error record,
+    ERROR_INVALID_INPUT."""
+    parameters = {"control": {"job_type": "lrdmc-tau"}, "lrdmc-tau": {"num_mcmc_steps": 60, "tau": -0.1, "alat": 0.3}}
+    _, node = run_get_node(
+        JqmcCalculation, code=jqmc_code, parameters=orm.Dict(parameters), hamiltonian=hamiltonian, metadata={"options": options}
+    )
+    assert node.exit_status == JqmcCalculation.exit_codes.ERROR_INVALID_INPUT.status, node.exit_message
+    assert "tau must be finite and > 0" in node.exit_message
+    assert node.outputs.output_parameters["job_type"] is None
+
+
+def test_missing_required_key_exit_code(jqmc_code, hamiltonian, options):
+    """jqmc logs a missing required key (lrdmc-bra without num_mcmc_per_measurement) and exits: ERROR_INVALID_INPUT
+    with the logged text."""
+    parameters = {"control": {"job_type": "lrdmc-bra"}, "lrdmc-bra": {"num_mcmc_steps": 60, "num_gfmc_warmup_steps": 10}}
+    _, node = run_get_node(
+        JqmcCalculation, code=jqmc_code, parameters=orm.Dict(parameters), hamiltonian=hamiltonian, metadata={"options": options}
+    )
+    assert node.exit_status == JqmcCalculation.exit_codes.ERROR_INVALID_INPUT.status, node.exit_message
+    assert "num_mcmc_per_measurement should be specified." in node.exit_message
+
+
+def test_vmc_at_a_per_rank_verbosity(jqmc_code, hamiltonian, options):
+    """verbosity = "mpi-low": the stdout is empty; the files of every rank are retrieved, the results are those of
+    rank 0 and the last dump is linked from the log of rank 0."""
+    from .conftest import assert_complete
+
+    vmc = {
+        "control": {"job_type": "vmc", "number_of_walkers": 4, "verbosity": "mpi-low"},
+        "vmc": {"num_mcmc_steps": 40, "num_mcmc_warmup_steps": 30, "num_mcmc_bin_blocks": 10, "num_opt_steps": 2},
+    }
+    _, node = run_get_node(
+        JqmcCalculation, code=jqmc_code, parameters=orm.Dict(vmc), hamiltonian=hamiltonian, metadata={"options": options}
+    )
+    out = assert_complete(node, "vmc")
+    retrieved = set(node.outputs.retrieved.base.repository.list_object_names())
+    ranks = {output_filename("mpi-low", rank) for rank in (0, 1)} | {rank_log_filename(rank) for rank in (0, 1)}
+    assert ranks <= retrieved and OUTPUT_FILENAME not in retrieved
+    assert node.outputs.retrieved.get_object_content("aiida.out") == ""
+    assert out["num_steps"] == 2
+    assert node.outputs.output_hamiltonian.filename == "hamiltonian_data_opt_step_2.h5"

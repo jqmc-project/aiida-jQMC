@@ -40,13 +40,17 @@ checked for completeness, not for values.
 from __future__ import annotations
 
 import pathlib
+import re
+import shutil
 
+import jsonschema
 import pytest
 from aiida import orm
 from aiida.engine import run_get_node
 from aiida.plugins import CalculationFactory, WorkflowFactory
 
 from aiida_jqmc.calculations.jqmc import is_twist_average
+from aiida_jqmc.schemas import tool_output_parameters_schema
 from aiida_jqmc.utils import parameters_from_toml
 
 from .conftest import assert_complete, assert_tool_complete
@@ -155,7 +159,7 @@ def test_twist_average_run_restart_and_post_processing(jqmc_code, jqmc_tool_code
     assert is_twist_average(hamiltonian)
 
     # Every twist sets up its own MPC table (minutes for eight at once on one machine): MPC is
-    # run in the Gamma test; its BZ average is checked on a recorded cluster log in test_schemas.
+    # run in the Gamma test; its BZ average is checked on a recorded run in test_schemas.
     parameters = _mcmc(tmp_path, coulomb={"mpc": False}, atomic_force=False, compute_stress=False)
     node = _run(jqmc_code, parameters, NUM_TWISTS, hamiltonian=hamiltonian, options={"retrieve_checkpoint": True})
     out = assert_complete(node, "mcmc")
@@ -206,7 +210,6 @@ def test_twist_stopped_on_max_time_then_restarted(jqmc_code, jqmc_tool_code, dat
     assert stopped.exit_status == JqmcCalculation.exit_codes.ERROR_TWIST_STOPPED_EARLY.status
     out = stopped.outputs.output_parameters.get_dict()
     assert out["stopped_by_max_time"]
-    assert out["unparsed_numeric_lines"] == []
     assert [row["twist"] for row in out["incomplete_twists"]] == list(range(NUM_TWISTS))
     assert all(row["steps"] < row["requested_steps"] == 4000 for row in out["incomplete_twists"])
 
@@ -215,3 +218,44 @@ def test_twist_stopped_on_max_time_then_restarted(jqmc_code, jqmc_tool_code, dat
     out = assert_complete(resumed, "mcmc")
     assert len(resumed.called) == 1
     assert [row["twist"] for row in out["twist_average"]["per_twist"]] == list(range(NUM_TWISTS))
+
+
+def _set_occupations(xml: pathlib.Path, occupations: dict[int, list[float]]) -> None:
+    """Replace the band occupations of the given k points (zero-based, in file order) of a QE save."""
+    blocks = re.split(r"(<occupations size=\"\d+\">.*?</occupations>)", xml.read_text(), flags=re.DOTALL)
+    k = -1
+    for i, block in enumerate(blocks):
+        if block.startswith("<occupations size="):
+            k += 1
+            if k in occupations:
+                values = "  ".join(f"{value:.15E}" for value in occupations[k])
+                blocks[i] = f'<occupations size="{len(occupations[k])}">\n  {values}\n        </occupations>'
+    xml.write_text("".join(blocks))
+
+
+def test_qe_occupation_selection_reports_the_warnings(jqmc_tool_code, data_with_pseudopotentials, tmp_path):
+    """Fractional occupations at two twists: `occupation` converts them and every selection warning is recorded."""
+    source = tmp_path / "Li_k_twist"
+    shutil.copytree(data_with_pseudopotentials / "qe" / "Li_k_twist", source)
+    # One electron per spin: twist 0 selects a partially occupied band (a); twist 1 leaves a fully occupied
+    # band out (b), at a boundary between equal occupations (c).
+    _set_occupations(
+        source / "out" / "li_twist.save" / "data-file-schema.xml", {0: [0.7, 0.3] + [0.0] * 6, 1: [1.0, 1.0] + [0.0] * 6}
+    )
+    _, node = run_get_node(
+        JqmcToolCalculation,
+        code=jqmc_tool_code,
+        command=orm.Str("qe"),
+        input_folder=orm.FolderData(tree=source),
+        save_path=orm.Str("out"),
+        options=orm.Dict({"--kind": "pgto"}),
+        twist_average=orm.Bool(True),
+        orbital_selection=orm.Str("occupation"),
+    )
+    assert_tool_complete(node)
+    out = node.outputs.output_parameters.get_dict()
+    jsonschema.validate(out, tool_output_parameters_schema("qe"), cls=jsonschema.Draft202012Validator)
+    selection = out["orbital_selection"]
+    assert selection["value"] == "occupation"
+    for name in ("selected_not_fully_occupied", "fully_occupied_not_selected", "equal_occupations_split"):
+        assert selection[name]["emitted"] and selection[name]["messages"], name

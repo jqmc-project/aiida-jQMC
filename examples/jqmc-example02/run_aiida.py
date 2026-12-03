@@ -39,6 +39,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _runner import file, jqmc, shell, show, tool, tutorial_input
 
+from aiida_jqmc.statistics import vmc_steps
+
 EX = Path("jqmc-example02")
 
 results, _ = shell(
@@ -58,7 +60,7 @@ cont = jqmc(
     },
     parent_folder=vmc.outputs.remote_folder,
 )
-steps = cont.outputs.output_parameters["steps"]
+steps = vmc_steps(cont)  # read again from the stored results file
 print("    continuation steps:", [s["step"] for s in steps])
 analysis = tool(
     "vmc analyze-output",

@@ -1,0 +1,362 @@
+Program starts 2026-11-25 14:26:06
+
+------------------------------------------------
+      d8b  .d88888b.  888b     d888  .d8888b.   
+      Y8P d88P" "Y88b 8888b   d8888 d88P  Y88b  
+          888     888 88888b.d88888 888    888  
+     8888 888     888 888Y88888P888 888         
+      888 888     888 888 Y888P 888 888         
+      888 888 Y8b 888 888  Y8P  888 888    888  
+      888 Y88b.Y8b88P 888       888 Y88b  d88P  
+      888  "Y888888"  888       888   Y8888P    
+      888        Y8b                            
+     d88P                                       
+   888P                           Made on earth 
+------------------------------------------------
+
+jQMC: Python-based real-space ab-initio Quantum Monte Carlo package.
+version = 0.0.0
+git commit = 0000000000000000000000000000000000000000
+
+Authors: Kosuke Nakano [kousuke_1123@icloud.com]
+
+***The 3-Clause BSD License***
+
+Copyright (C) 2024- Kosuke Nakano
+All rights reserved.
+
+JAX distributed initialization is successful.
+
+*** XLA Global devices recognized by JAX***
+[CpuDevice(id=0), CpuDevice(id=2048), CpuDevice(id=4096), CpuDevice(id=6144), CpuDevice(id=8192), CpuDevice(id=10240), CpuDevice(id=12288), CpuDevice(id=14336)]
+*** XLA Local devices recognized by JAX***
+['Rank 0: [CpuDevice(id=0)]', 'Rank 1: [CpuDevice(id=2048)]', 'Rank 2: [CpuDevice(id=4096)]', 'Rank 3: [CpuDevice(id=6144)]', 'Rank 4: [CpuDevice(id=8192)]', 'Rank 5: [CpuDevice(id=10240)]', 'Rank 6: [CpuDevice(id=12288)]', 'Rank 7: [CpuDevice(id=14336)]']
+
+Input file = aiida.toml
+
+Input parameters are::
+
+**section:control**
+  job_type=lrdmc-bra
+  number_of_walkers=2
+  mcmc_seed=1
+  restart=False
+  restart_chk=restart_twists
+  hamiltonian_h5=hamiltonian_data.h5
+  max_time=3540
+
+**section:lrdmc-bra**
+  num_mcmc_steps=40
+  alat=0.3
+  num_mcmc_per_measurement=4
+  num_gfmc_warmup_steps=25
+  num_gfmc_bin_blocks=10
+  num_gfmc_collect_steps=5
+
+JAX backend = cpu.
+Execution backend = XLA + Rust.
+Rust rayon threads = 16 (per MPI rank).
+
+The default value of verbosity = low.
+The default value of max_restart_chk_size_gb = 10.0.
+Twist-averaged dispatch: 8 twists detected in hamiltonian_data.h5 (BZ sum w = 2.000000).
+==================================================================
+Printing out information in hamiltonian_data instance.
+==================================================================
+**Structure_data
+  PBC flag = True
+  vec A = [6.6329 0.     0.    ] Bohr
+  vec B = [0.     6.6329 0.    ] Bohr
+  vec C = [0.     0.     6.6329] Bohr
+  --------------------------------------------------
+  element, label, Z, x, y, z in cartesian (Bohr)
+  --------------------------------------------------
+  Li, Li, 3.0, 0.00000000, 0.00000000, 0.00000000
+  Li, Li, 3.0, 3.31645000, 3.31645000, 3.31645000
+  --------------------------------------------------
+**Coulomb_potential_data
+  ecp_flag = True
+**Ewald_data
+  eta = 0.488146 Bohr^-1
+  r_real_cut = 9.8301 Bohr
+  g_max = 4.6848 Bohr^-1
+  N_real_images = 57
+  N_g = 484
+  ii_energy = -0.5486640006 Ha
+**SD_data
+  occupied MO rows (up, dn) = (1, 1)
+  num_electron_up = 1
+  num_electron_dn = 1
+  time_reversal = True
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 42)
+**AOs_cart_pgto_complex_data**
+  Number of AOs = 42
+  Number of primitive AOs = 10857
+  Angular part is the polynomial (Cartesian) function.
+  Number of lattice image cells = 1331
+  max |n_a|, |n_b|, |n_c| over image indices = 6
+  image truncation tolerance = 1.000e-07
+  ------------------------------------
+  **basis set for atom index 1: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+**MOs_data
+  Number of MOs = 1
+  dim. of MOs coeff = (1, 42)
+**AOs_cart_pgto_complex_data**
+  Number of AOs = 42
+  Number of primitive AOs = 10857
+  Angular part is the polynomial (Cartesian) function.
+  Number of lattice image cells = 1331
+  max |n_a|, |n_b|, |n_c| over image indices = 6
+  image truncation tolerance = 1.000e-07
+  ------------------------------------
+  **basis set for atom index 1: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  ------------------------------------
+  **basis set for atom index 2: Li**
+  ------------------------------------
+  Li s
+    0.023025 1.0000000
+  Li s
+    0.064031 1.0000000
+  Li s
+    0.588514 1.0000000
+  Li s
+    3.865717 1.0000000
+  Li s
+    5.938808 1.0000000
+  Li s
+    190.024040 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+  Li p
+    0.012961 1.0000000
+  Li p
+    0.035854 1.0000000
+  Li p
+    0.104714 1.0000000
+  Li p
+    0.478659 1.0000000
+  Li p
+    1.196647 1.0000000
+**Jastrow_two_body_data
+  Jastrow 2b param = 1.0
+  2b Jastrow functional form is the pade type.
+==================================================================
+The number of MPI process = 1.
+The number of walkers assigned for each MPI process = 2.
+
+external_control_gfmc.toml is generated. 
+
+Native GFMC projection chunk ENGAGED (driver=n, pbc=True, want_force=False, want_stress=False).
+End compilation of the GFMC projection funciton.
+Elapsed Time = 0.01 sec.
+
+Start GFMC
+  Progress: GFMC step = 0/40: 0.0 %. Elapsed time = 0.0 sec.
+  Progress: GFMC step = 2/40: 5.0 %. Elapsed time = 0.0 sec.
+  Progress: GFMC step = 4/40: 10.0 %. Elapsed time = 0.1 sec.
+  Progress: GFMC step = 6/40: 15.0 %. Elapsed time = 0.1 sec.
+  Progress: GFMC step = 8/40: 20.0 %. Elapsed time = 0.1 sec.
+  Progress: GFMC step = 10/40: 25.0 %. Elapsed time = 0.2 sec.
+  Progress: GFMC step = 12/40: 30.0 %. Elapsed time = 0.2 sec.
+  Progress: GFMC step = 14/40: 35.0 %. Elapsed time = 0.2 sec.
+  Progress: GFMC step = 16/40: 40.0 %. Elapsed time = 0.2 sec.
+  Progress: GFMC step = 18/40: 45.0 %. Elapsed time = 0.3 sec.
+  Progress: GFMC step = 20/40: 50.0 %. Elapsed time = 0.3 sec.
+  Progress: GFMC step = 22/40: 55.0 %. Elapsed time = 0.3 sec.
+  Progress: GFMC step = 24/40: 60.0 %. Elapsed time = 0.4 sec.
+  Progress: GFMC step = 26/40: 65.0 %. Elapsed time = 0.4 sec.
+  Progress: GFMC step = 28/40: 70.0 %. Elapsed time = 0.4 sec.
+  Progress: GFMC step = 30/40: 75.0 %. Elapsed time = 0.5 sec.
+  Progress: GFMC step = 32/40: 80.0 %. Elapsed time = 0.5 sec.
+  Progress: GFMC step = 34/40: 85.0 %. Elapsed time = 0.5 sec.
+  Progress: GFMC step = 36/40: 90.0 %. Elapsed time = 0.6 sec.
+  Progress: GFMC step = 38/40: 95.0 %. Elapsed time = 0.6 sec.
+  Progress: GFMC step = 40/40: 100.0 %. Elapsed time = 0.6 sec.
+
+Delete external_control_gfmc.toml
+Total GFMC time for 40 branching steps =  1.952 sec.
+Pre-compilation time for GFMC =  0.009 sec.
+Net GFMC time without pre-compilations =  1.943 sec.
+Elapsed times per branching, averaged over 40 branching steps.
+  Projection between branching =  15.087 msec.
+  Time for computing e_L = 0.00 msec.
+  Time for computing de_L/dR and de_L/dr = 0.00 msec.
+  Time for computing dln_Psi/dR and dln_Psi/dr = 0.00 msec.
+  Time for computing dln_Psi/dc = 0.00 msec.
+  Time for computing de_L/dc = 0.00 msec.
+  Time for computing de_L/deps and dln_Psi/deps = 0.00 msec.
+  Time for MPI barrier before branching = 0.00 msec.
+  Time for walker observable collections time per branching =  0.147 msec.
+  Time for walker reconfiguration time per branching =  0.158 msec.
+  Time for updating E_scf = 0.11 msec.
+  Time for misc. (others) = 33.07 msec.
+Survived walkers ratio = 100.00 %. Ideal is ~ 98 %. Adjust num_mcmc_per_measurement.
+
+[memory] stage=gfmc_n_post_run, RSS_peak_max=0.48 GB
+Final output(s):
+  BZ-averaged Energy: E_TA = -0.63284 +- 0.00295 Ha (s_twist = 0.03184 Ha).
+  Per-twist energy (Level-1 outputs):
+  ------------------------------------------------
+  twist  k_point                 E_k (Ha)
+  ------------------------------------------------
+      0  (+0.250,+0.250,+0.250)  -0.6878(14)
+      1  (+0.250,+0.250,-0.250)  -0.632(7)
+      2  (+0.250,-0.250,+0.250)  -0.608(11)
+      3  (+0.250,-0.250,-0.250)  -0.624(11)
+      4  (-0.250,+0.250,+0.250)  -0.611(13)
+      5  (-0.250,+0.250,-0.250)  -0.684(5)
+      6  (-0.250,-0.250,+0.250)  -0.612(6)
+      7  (-0.250,-0.250,-0.250)  -0.604(8)
+  ------------------------------------------------
+Program ends 2026-11-25 14:26:16

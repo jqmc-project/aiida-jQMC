@@ -1,0 +1,10 @@
+Read restart checkpoint file(s) from mcmc/restart.h5.
+Found 2 MPI ranks.
+Total number of binned samples = 80
+Atomic Forces:
+------------------------------------------------
+Label   Fx(Ha/bohr) Fy(Ha/bohr) Fz(Ha/bohr)
+------------------------------------------------
+H       -0.0016(15)  -0.0008(16)  -0.064(5)   
+H       +0.0016(15)  +0.0008(16)  +0.064(5)   
+------------------------------------------------

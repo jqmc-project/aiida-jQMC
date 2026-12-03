@@ -39,9 +39,9 @@ import re
 import tomllib
 import urllib.parse
 
-from aiida_jqmc.calculations.jqmc import JqmcCalculation
+from aiida_jqmc.calculations.jqmc import JOB_TYPES, JqmcCalculation
 from aiida_jqmc.calculations.tool import SUBCOMMANDS, JqmcToolCalculation
-from aiida_jqmc.workflows.restart import STEP_KEYS, JqmcRestartWorkChain
+from aiida_jqmc.workflows.restart import JqmcRestartWorkChain
 
 ROOT = pathlib.Path(__file__).parent.parent
 DOC_DIR = ROOT / "doc"
@@ -100,7 +100,7 @@ def test_workchain_step_keys():
     for job_types, steps, counter in _table_rows("workflows.md", "job type"):
         for job_type in job_types.split(", "):
             documented[job_type] = (steps, counter)
-    assert documented == STEP_KEYS
+    assert documented == {name: (job.steps_key, job.counter_key) for name, job in JOB_TYPES.items()}
 
 
 def test_exit_codes_named_in_the_text():

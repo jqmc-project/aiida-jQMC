@@ -22,9 +22,10 @@ uninterrupted jqmc run. The number of steps of the job type,
 
 is the number of steps to do in this work chain. The target counter is that
 number, plus the counter of the parent checkpoint when `jqmc.parent_folder` is
-given. The parent must then come from a successful `JqmcCalculation`, whose
-`output_parameters` hold its counter (otherwise
-`ERROR_PARENT_COUNTER_UNKNOWN` (410)).
+given. The parent folder is the `remote_folder` of a `JqmcCalculation` (the
+input validator of `JqmcCalculation` rejects anything else); that calculation
+must have finished successfully, since its `output_parameters` hold the
+counter (otherwise `ERROR_PARENT_COUNTER_UNKNOWN` (410)).
 
 ```python
 from aiida import orm
@@ -60,26 +61,43 @@ Each job runs with `max_time` set from its wall time (see
 **The job finished successfully.**
 : If its counter reached the target, the work chain ends and exposes the
   outputs of that job; for a VMC run that took several jobs,
-  `output_parameters` holds the `steps` of every job and `output_hamiltonians`
-  the Hamiltonians of every job. If not, the next job continues from its
+  `output_hamiltonians` holds the Hamiltonians of every job. If not, the next job continues from its
   checkpoint with the remaining steps (`target - counter`). A job that did not advance the
   counter ends the work chain with `ERROR_NO_PROGRESS` (411).
 
 **The job was cut off before jqmc ended**
-(`ERROR_OUTPUT_STDOUT_INCOMPLETE`, `ERROR_SCHEDULER_OUT_OF_WALLTIME`,
+(`ERROR_RUN_INCOMPLETE`, `ERROR_SCHEDULER_OUT_OF_WALLTIME`,
 `ERROR_SCHEDULER_NODE_FAILURE`).
 : The job is resubmitted from the last good checkpoint (or from the start if
   there is none yet), with `max_time_margin` doubled, but never more than half
   the wall time. Two such jobs in a row are resubmitted; a third ends the work
-  chain with `ERROR_TOO_MANY_INTERRUPTED_JOBS` (412). A job that ended with neither an
-  exception nor a scheduler verdict (`ERROR_OUTPUT_STDOUT_INCOMPLETE`, e.g. a
-  segmentation fault or an MPI abort) is resubmitted only once: the same
+  chain with `ERROR_TOO_MANY_INTERRUPTED_JOBS` (412). A job whose run has neither an end
+  nor an error record and no scheduler verdict (`ERROR_RUN_INCOMPLETE`, e.g. a
+  segmentation fault, an MPI abort or an exception on an MPI rank other than 0)
+  is resubmitted only once: the same
   checkpoint and random state would crash again, so a second one in a row ends
   the work chain with `ERROR_REPEATED_CRASH` (413).
 
-**Anything else** (invalid input, an exception in jqmc, NaN, no checkpoint, jqmc not started).
+**The job wrote no run record although jqmc printed its log** (`ERROR_NO_RUN_RECORD` (306)).
+: jqmc records every failure from the moment it reads its input file, so such a
+  job was stopped from outside (e.g. killed before jqmc wrote its run record) or
+  failed before jqmc read its input. It is resubmitted once, unchanged; a second
+  one in a row ends the work chain with `ERROR_NO_RUN_RECORD` (306).
+
+**Anything else** (invalid input, an exception in jqmc, NaN, no checkpoint, jqmc not started, a results file
+that is not the records of one run).
 : The work chain stops and reports the exit code of the job. Resubmitting
   would not change the result; the decision is the caller's.
+
+Whenever the work chain stops on a failure (a job it does not handle, or one of
+its own exit codes), it still exposes the outputs of the last job, as on
+success, and the `output_hamiltonians` of every job of the run including that
+failed one ({func}`~aiida_jqmc.statistics.run_jobs`: the jobs that finished
+successfully, and the failed last job when jqmc started its run).
+{func}`~aiida_jqmc.statistics.vmc_steps` of the work chain includes the steps
+of the failed job. A caller that sees only the work chain can therefore roll a
+diverged VMC optimization back to the dump of a step it chooses from the
+energies (see {doc}`calculations`).
 
 `max_iterations` (default 5) bounds the total number of jobs.
 
@@ -123,9 +141,19 @@ builder.jqmc.metadata.options = {
 submit(builder)
 ```
 
-The same applies to VMC: run a few optimization steps, inspect
-`output_parameters["steps"]`, and extend with more `num_opt_steps` until the
-caller is satisfied.
+The same applies to VMC: run a few optimization steps, inspect the step
+records (`aiida_jqmc.statistics.vmc_steps`, read again from the stored results files) or
+`output_parameters["last_step"]`, and extend with more `num_opt_steps` until
+the caller is satisfied.
+
+A VMC run split into several jobs returns the `output_hamiltonians` of every
+job and the `output_parameters` of the last one: `opt_step_counter`,
+`last_step` and the final values are those of the run; `num_steps`,
+`total_opt_time_sec`, `opt_timing_breakdown`, `dumped_hamiltonians` and
+`warnings` are the last job's (each job's are on the jobs the work chain
+called). `vmc_steps` of the work chain joins the steps of the jobs of its run
+by step number, and `output_hamiltonians` merges their dumps the same way:
+oldest job first, a later job's file for the same step wins.
 
 ## Specification
 

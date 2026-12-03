@@ -1,0 +1,15 @@
+------------------------------------------------------------------------
+Read restart checkpoint files from ['a020/restart.h5', 'a030/restart.h5'].
+Found 2 MPI ranks in a020/restart.h5.
+  Total number of binned samples = 10
+  For a = 0.2 bohr: E = -1.1680172553360393 +- 0.006329902126368277 Ha.
+Found 2 MPI ranks in a030/restart.h5.
+  Total number of binned samples = 10
+  For a = 0.3 bohr: E = -1.1723456525079763 +- 0.0028393796173076216 Ha.
+------------------------------------------------------------------------
+Extrapolation of the energy with respect to a^2.
+  Polynomial order = 1.
+  For a -> 0 bohr: E = -1.1645545375984894 +- 0.011618044174576797 Ha.
+------------------------------------------------------------------------
+------------------------------------------------------------------------
+Extrapolation is finished.

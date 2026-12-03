@@ -34,6 +34,7 @@
 
 from __future__ import annotations
 
+import os
 import pathlib
 
 import pytest
@@ -41,6 +42,11 @@ import toml
 from aiida import orm
 from aiida.engine import run_get_node
 from aiida.plugins import CalculationFactory
+from jqmc.output_json import OUTPUT_FILENAME, PER_RANK_LOG_PATTERN, PER_RANK_OUTPUT_PATTERN, output_filename, rank_log_filename
+
+from aiida_jqmc.calculations.jqmc import last_hamiltonian_text, log_filename, results_filename
+
+from .conftest import DATA_DIR, jqmc_remote_folder
 
 JqmcCalculation = CalculationFactory("jqmc.jqmc")
 
@@ -68,7 +74,6 @@ def _dry_run(code, options, **inputs):
         ({"control": {"job_type": "dmc"}}, "`control.job_type` must be one of"),
         ({"control": {"job_type": "vmc"}}, "must contain a `vmc` section"),
         ({"control": {"job_type": "mcmc", "restart": True}, "mcmc": {}}, "are set by the plugin"),
-        ({"control": {"job_type": "mcmc", "verbosity": "mpi-low"}, "mcmc": {}}, "`control.verbosity` must be one of"),
     ],
 )
 def test_validate_parameters(jqmc_code, hamiltonian, options, parameters, message):
@@ -132,7 +137,104 @@ def test_input_file_new_run(jqmc_code, hamiltonian, options, wall, margin, max_t
     assert written["control"]["restart_chk"] == "restart.h5"
     assert written["control"]["hamiltonian_h5"] == "hamiltonian_data.h5"
     assert written["control"].get("max_time") == max_time
-    assert written["control"]["verbosity"] == "high"
+    assert "verbosity" not in written["control"]  # jqmc's default applies
+
+
+@pytest.mark.parametrize(
+    ("all_hamiltonians", "retrieved"),
+    [(False, "hamiltonian_data_opt_last/hamiltonian_data_opt_step_*.h5"), (True, "hamiltonian_data_opt_step_*.h5")],
+)
+def test_vmc_retrieves_the_last_dump_by_default(jqmc_code, hamiltonian, options, all_hamiltonians, retrieved):
+    """The last dump is retrieved through the link the job script makes (under its own name: AiiDA keeps the base
+    name of a file matched by a pattern); every step file with `all_hamiltonians`."""
+    import json
+
+    vmc = {"control": {"job_type": "vmc"}, "vmc": {"num_opt_steps": 1}}
+    options = {**options, "all_hamiltonians": all_hamiltonians}
+    _, folder = _dry_run(jqmc_code, options, parameters=orm.Dict(vmc), hamiltonian=hamiltonian)
+    calcinfo = json.loads(pathlib.Path(folder, ".aiida", "calcinfo.json").read_text())
+    assert calcinfo["retrieve_temporary_list"] == [retrieved]
+    assert last_hamiltonian_text("aiida.out") in pathlib.Path(folder, "_aiidasubmit.sh").read_text()
+
+
+@pytest.mark.parametrize(("verbosity", "log"), [(None, "aiida.out"), ("high", "aiida.out"), ("mpi-low", rank_log_filename(0))])
+def test_retrieve_list_does_not_depend_on_the_verbosity(jqmc_code, hamiltonian, options, verbosity, log):
+    """Every verbosity retrieves the stdout, the results file and the per-rank files (those written); the job script
+    links the last dump from the log of MPI rank 0."""
+    import json
+
+    vmc = {"control": {"job_type": "vmc", **({"verbosity": verbosity} if verbosity else {})}, "vmc": {"num_opt_steps": 1}}
+    _, folder = _dry_run(jqmc_code, options, parameters=orm.Dict(vmc), hamiltonian=hamiltonian)
+    calcinfo = json.loads(pathlib.Path(folder, ".aiida", "calcinfo.json").read_text())
+    # (AiiDA appends the scheduler stdout and stderr.)
+    assert calcinfo["retrieve_list"][:4] == ["aiida.out", OUTPUT_FILENAME, PER_RANK_OUTPUT_PATTERN, PER_RANK_LOG_PATTERN]
+    assert last_hamiltonian_text(log) in pathlib.Path(folder, "_aiidasubmit.sh").read_text()
+
+
+@pytest.mark.parametrize(
+    ("verbosity", "results", "log"),
+    [(None, OUTPUT_FILENAME, "aiida.out"), ("mpi-high", output_filename("mpi-high", 0), rank_log_filename(0))],
+)
+def test_results_and_log_of_rank_0(verbosity, results, log):
+    """The results file and the text log of MPI rank 0 follow the effective verbosity (jqmc's default if not given)."""
+    parameters = {"control": {"job_type": "mcmc", **({"verbosity": verbosity} if verbosity else {})}}
+    assert results_filename(parameters) == results
+    assert log_filename(parameters, "aiida.out") == log
+
+
+@pytest.mark.parametrize(
+    ("log", "linked"),
+    [
+        (
+            "Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_9.h5.\n"
+            "Hamiltonian data is dumped as an HDF5 file: hamiltonian_data_opt_step_10.h5.\n"
+            "run_twist_average_optimize: dump_dir not given, so NO hamiltonian_data_opt_step_*.h5 files\n",
+            "hamiltonian_data_opt_step_10.h5",
+        ),
+        (
+            "Twist-averaged Hamiltonian data (8 twists) is dumped as an HDF5 file: hamiltonian_data_opt_step_4.h5.\n",
+            "hamiltonian_data_opt_step_4.h5",
+        ),
+        ("Program ends.\n", None),
+    ],
+)
+def test_job_script_links_the_last_dump_jqmc_reported(tmp_path, log, linked):
+    """The job-script lines link the last dump line of the log under its own name into `hamiltonian_data_opt_last`."""
+    import subprocess
+
+    (tmp_path / "aiida.out").write_text(log)
+    subprocess.run(["bash", "-c", last_hamiltonian_text("aiida.out")], cwd=tmp_path, check=True)
+    directory = tmp_path / "hamiltonian_data_opt_last"
+    links = [(link.name, os.readlink(link)) for link in directory.iterdir()] if directory.exists() else []
+    assert links == ([(linked, f"../{linked}")] if linked else [])
+
+
+@pytest.mark.parametrize(
+    ("run", "verbosity"),
+    [
+        ("vmc", None),
+        ("vmc_twist_low", None),
+        ("vmc_per_rank", "mpi-low"),
+        ("vmc_pbc_restart_diverged", None),
+        ("vmc_pbc_restart_killed", None),
+    ],
+)
+def test_job_script_links_the_file_the_parser_stores(tmp_path, run, verbosity):
+    """In the log of a real run (of MPI rank 0; also of a run that failed), the linked file is the last dump of the
+    step records of the results file."""
+    import shutil
+    import subprocess
+
+    from aiida_jqmc.statistics import read_job_results
+
+    parameters = {"control": {"job_type": "vmc", **({"verbosity": verbosity} if verbosity else {})}}
+    for path in (DATA_DIR / "jqmc" / run).iterdir():
+        shutil.copy(path, tmp_path)
+    subprocess.run(["bash", "-c", last_hamiltonian_text(log_filename(parameters, "aiida.out"))], cwd=tmp_path, check=True)
+    steps = read_job_results(tmp_path, results_filename(parameters))["steps"]
+    dumped = [step["dumped_hamiltonian"] for step in steps if step["dumped_hamiltonian"]][-1]
+    assert [link.name for link in (tmp_path / "hamiltonian_data_opt_last").iterdir()] == [dumped]
+    assert os.readlink(tmp_path / "hamiltonian_data_opt_last" / dumped) == f"../{dumped}"
 
 
 def test_input_file_keeps_given_verbosity(jqmc_code, hamiltonian, options):
@@ -144,13 +246,13 @@ def test_input_file_keeps_given_verbosity(jqmc_code, hamiltonian, options):
 
 def test_without_frozen_keys_keeps_mutable_keys():
     """Only the keys jqmc restores from the checkpoint are dropped."""
-    from aiida_jqmc.workflows.restart import _without_frozen_keys
+    from aiida_jqmc.workflows.restart import without_frozen_keys
 
     parameters = {
         "control": {"job_type": "mcmc", "number_of_walkers": 4, "mcmc_seed": 1, "verbosity": "low"},
         "mcmc": {"num_mcmc_steps": 10, "Dt": 2.0, "num_mcmc_bin_blocks": 5},
     }
-    assert _without_frozen_keys(parameters, "mcmc") == {
+    assert without_frozen_keys(parameters, "mcmc") == {
         "control": {"job_type": "mcmc", "verbosity": "low"},
         "mcmc": {"num_mcmc_steps": 10, "num_mcmc_bin_blocks": 5},
     }
@@ -163,27 +265,12 @@ def test_twist_average_input_uses_a_checkpoint_directory(jqmc_code, options, twi
     assert control["restart_chk"] == "restart_twists"
 
 
-def _finished_parent(computer, hamiltonian, options, tmp_path, parameters=MCMC) -> orm.RemoteData:
-    """The remote folder of a stored, finished JqmcCalculation started from ``hamiltonian``."""
-    from aiida.common.links import LinkType
-
-    node = orm.CalcJobNode(computer=computer, process_type="aiida.calculations:jqmc.jqmc")
-    for name, value in {"withmpi": True, **options}.items():
-        node.set_option(name, value)
-    node.base.links.add_incoming(orm.Dict(parameters).store(), link_type=LinkType.INPUT_CALC, link_label="parameters")
-    node.base.links.add_incoming(hamiltonian.store(), link_type=LinkType.INPUT_CALC, link_label="hamiltonian")
-    node.store()
-    remote = orm.RemoteData(computer=computer, remote_path=str(tmp_path))
-    remote.base.links.add_incoming(node, link_type=LinkType.CREATE, link_label="remote_folder")
-    return remote.store()
-
-
 def test_twist_average_restart_copies_the_checkpoint_directory(jqmc_code, options, twist_hamiltonian, tmp_path):
     """jqmc writes into the per-twist directory: a restart copies it, and copies the chain's Hamiltonian (route
     selection), so that no job depends on an earlier folder for it."""
     import json
 
-    parent = _finished_parent(jqmc_code.computer, twist_hamiltonian, options, tmp_path)
+    parent = jqmc_remote_folder(jqmc_code.computer, twist_hamiltonian, tmp_path)
     restart = {"control": {"job_type": "mcmc"}, "mcmc": {"num_mcmc_steps": 60}}
     _, folder = _dry_run(jqmc_code, options, parameters=orm.Dict(restart), parent_folder=parent)
     assert toml.load(f"{folder}/aiida.toml")["control"]["restart_chk"] == "restart_twists"
@@ -200,7 +287,7 @@ def test_twist_average_restart_copies_the_checkpoint_directory(jqmc_code, option
 def test_single_twist_restart_links_the_checkpoint(jqmc_code, hamiltonian, options, tmp_path):
     import json
 
-    parent = _finished_parent(jqmc_code.computer, hamiltonian, options, tmp_path)
+    parent = jqmc_remote_folder(jqmc_code.computer, hamiltonian, tmp_path)
     restart = {"control": {"job_type": "mcmc"}, "mcmc": {"num_mcmc_steps": 60}}
     _, folder = _dry_run(jqmc_code, options, parameters=orm.Dict(restart), parent_folder=parent)
     calcinfo = json.loads(pathlib.Path(folder, ".aiida", "calcinfo.json").read_text())
@@ -214,30 +301,41 @@ def test_single_twist_restart_links_the_checkpoint(jqmc_code, hamiltonian, optio
     ("restart", "message"),
     [
         ({"control": {"job_type": "vmc"}, "vmc": {"num_opt_steps": 1}}, "Cannot restart job_type = 'vmc'"),
-        ({"control": {"job_type": "mcmc", "number_of_walkers": 8}, "mcmc": {}}, r"number_of_walkers \(8\) differs"),
         ({"control": {"job_type": "mcmc"}, "mcmc": {}}, "must be on the same computer"),
     ],
 )
-def test_restart_must_keep_the_checkpoint_layout(
+def test_restart_keeps_the_job_type_and_the_computer(
     jqmc_code, hamiltonian, options, tmp_path, aiida_computer_local, restart, message
 ):
-    """A restart that changes the job type or the number of walkers, or runs on another computer, is rejected."""
+    """A restart that changes the job type, or runs on another computer, is rejected; jqmc checks the rest of the
+    checkpoint layout (the number of MPI processes, the keys it restores)."""
     computer = aiida_computer_local() if "same computer" in message else jqmc_code.computer
-    parent = _finished_parent(computer, hamiltonian, options, tmp_path)
+    parent = jqmc_remote_folder(computer, hamiltonian, tmp_path)
     with pytest.raises(ValueError, match=message):
         _dry_run(jqmc_code, options, parameters=orm.Dict(restart), parent_folder=parent)
 
 
-def test_tiled_vmc_restart_is_checked_against_the_initial_hamiltonian(jqmc_code, options, tmp_path):
-    """A VMC restart reads no Hamiltonian of its own: the frozen tiled Slater orbitals come from the chain's start."""
-    from .conftest import DATA_DIR
+def test_restart_changes_nothing_jqmc_checks(jqmc_code, hamiltonian, options, tmp_path):
+    """A different number of walkers or of MPI processes reaches jqmc, which rejects it against the checkpoint."""
+    parent = jqmc_remote_folder(jqmc_code.computer, hamiltonian, tmp_path)
+    restart = {"control": {"job_type": "mcmc", "number_of_walkers": 8}, "mcmc": {"num_mcmc_steps": 60}}
+    options = {**options, "resources": {"num_machines": 1, "num_mpiprocs_per_machine": 1}}
+    _, folder = _dry_run(jqmc_code, options, parameters=orm.Dict(restart), parent_folder=parent)
+    assert toml.load(f"{folder}/aiida.toml")["control"]["number_of_walkers"] == 8
 
-    tiled = orm.SinglefileData(DATA_DIR / "tiling" / "hamiltonian" / "lithium_tiled_211_gamma.h5")
-    vmc = {"control": {"job_type": "vmc"}, "vmc": {"num_mcmc_steps": 10, "num_opt_steps": 1}}
-    parent = _finished_parent(jqmc_code.computer, tiled, options, tmp_path, parameters=vmc)
-    restart = {"control": {"job_type": "vmc"}, "vmc": {"num_opt_steps": 1, "opt_geminal": True}}
-    with pytest.raises(ValueError, match="Tiled Slater orbitals are frozen"):
+
+def test_parent_folder_must_come_from_a_jqmc_calculation(jqmc_code, options, tmp_path):
+    """A remote folder that no JqmcCalculation created is not a restart: the plugin reads the job type, the
+    checkpoint layout and the step counter from the calculation that wrote it."""
+    parent = orm.RemoteData(computer=jqmc_code.computer, remote_path=str(tmp_path)).store()
+    restart = {"control": {"job_type": "mcmc"}, "mcmc": {"num_mcmc_steps": 60}}
+    with pytest.raises(ValueError, match="must be the `remote_folder` of a JqmcCalculation"):
         _dry_run(jqmc_code, options, parameters=orm.Dict(restart), parent_folder=parent)
+
+
+def test_code_is_required(hamiltonian, options):
+    with pytest.raises(ValueError, match="code"):
+        run_get_node(JqmcCalculation, parameters=orm.Dict(MCMC), hamiltonian=hamiltonian, metadata={"options": options})
 
 
 def test_importing_the_plugin_does_not_initialize_mpi():

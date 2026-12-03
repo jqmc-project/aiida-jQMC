@@ -1,16 +1,20 @@
 """JSON Schemas of ``output_parameters`` of JqmcCalculation and JqmcToolCalculation.
 
-The schemas describe every field that ``jqmc.output_parser`` extracts and
-the plugin stores, with its type, unit and meaning, so that a driver (for
-example an AI agent) can read the results without reading the log. Every
-object is closed (``additionalProperties: false``): the tests validate the
-outputs of real logs against these schemas, so a field added in jqmc without
-a description here fails them.
+The schemas describe every field that jqmc writes to its results file
+(``jqmc_output.jsonl``; jqmc-tool: ``jqmc_tool_output.jsonl``) and the plugin
+stores, with its type, unit and meaning, so that the results can be read without
+the log. Every object is closed (``additionalProperties: false``): the tests
+validate the results files of real runs against these schemas, so a field added
+in jqmc without a description here fails them.
 
-A key whose line was not printed is present with value ``None``; the values are
-what jqmc printed, with no judgement of whether they are physically sensible.
+A key whose line was not printed is present with value ``None`` (or empty); the
+values are those jqmc wrote, with no judgement of whether they are physically sensible.
 
-Use :func:`output_parameters_schema` and :func:`tool_output_parameters_schema`.
+``output_parameters`` holds nothing that grows with the number of optimization steps: a
+VMC run stores ``num_steps`` and ``last_step``, and :func:`vmc_step_schema` describes the
+record of each step that :func:`aiida_jqmc.statistics.vmc_steps` reads again from the results file.
+
+Use :func:`output_parameters_schema`, :func:`vmc_step_schema` and :func:`tool_output_parameters_schema`.
 """
 
 # Copyright (C) 2024- Kosuke Nakano
@@ -49,14 +53,13 @@ from __future__ import annotations
 
 import copy
 
-__all__ = ("output_parameters_schema", "tool_commands_with_parameters", "tool_output_parameters_schema")
+__all__ = ("output_parameters_schema", "tool_commands_with_parameters", "tool_output_parameters_schema", "vmc_step_schema")
 
 _DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
 
 def _nullable(schema: dict) -> dict:
-    types = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
-    return {**schema, "type": [*types, "null"]}
+    return {**schema, "type": [schema["type"], "null"]}
 
 
 def _num(description: str, unit: str | None = None, nullable: bool = True) -> dict:
@@ -177,7 +180,12 @@ _ENVIRONMENT = _obj(
         "precision_zones": _map("dtype of each precision zone (verbosity high).", {"type": "string"}),
         "started": _str("Start timestamp as printed."),
         "ended": _str("End timestamp as printed; null if the run did not end."),
-        "memory": _MEMORY,
+        "memory": {
+            **_MEMORY,
+            "description": "Peak memory reported at named stages, in order; for VMC the stages before the first "
+            "optimization step (those of each step, and after the loop, are in the step records: `last_step` and "
+            "aiida_jqmc.statistics.vmc_steps).",
+        },
     },
 )
 
@@ -346,32 +354,25 @@ _TWIST_AVERAGE = _obj(
 )
 
 _COMMON = {
-    "job_type": {"type": "string", "description": "jqmc job type."},
-    "program_ended": _bool("The log reached 'Program ends'.", False),
+    "job_type": _str("jqmc job type; null for a run that stopped before jqmc accepted its input (an error record)."),
+    "program_ended": _bool("The run ended normally (its 'Program ends' line, the end record).", False),
     "stopped_by_max_time": _bool("The run stopped itself on max_time.", False),
     "stopped_by_stop_flag": _bool("The run stopped on the stop flag of its external control file.", False),
     "incomplete_twists": _list(
-        "Twist-averaged runs: the twists max_time stopped before their requested steps (a restart reruns them).",
+        "Twist-averaged runs: the twists that stopped before their requested steps (a restart reruns them).",
         _obj(
             "One stopped twist.",
             {
                 "twist": _int("Twist index.", False),
+                "stopped_by": {"enum": ["max_time", "stop_flag"], "description": "What stopped the twist."},
                 "steps": _int("Measurements (MCMC) or branching steps (LRDMC) done.", False),
                 "requested_steps": _int("num_mcmc_steps requested.", False),
             },
         ),
     ),
-    "warnings": _list(
-        "Input warnings such as 'num_mcmc_warmup_steps should be larger than 30', and the plugin's warning when the "
-        "jqmc that parsed the log is not the jqmc that wrote it.",
-        {"type": "string"},
-    ),
-    "parser_jqmc": _obj(
-        "The jqmc (on the AiiDA host) whose output_parser read the log; `environment.git_commit` is the one that ran.",
-        {"jqmc_version": _str("jqmc version.", False), "git_commit": _str("Git commit, or 'unknown'.", False)},
-    ),
+    "warnings": _list("Input warnings such as 'num_mcmc_warmup_steps should be larger than 30'.", {"type": "string"}),
     "non_finite_values": _list(
-        "Values printed as NaN or infinite, stored as null (AiiDA cannot store them), e.g. 'energy' or "
+        "Values written as NaN or infinite, stored as null (AiiDA cannot store them), e.g. 'energy' or "
         "'steps.3.energy'. A NaN energy or variance gives exit 320.",
         {"type": "string"},
     ),
@@ -394,9 +395,12 @@ _COMMON = {
         "Setup of the MPC tables; null without MPC.",
         {
             "broadcast_ranks": _int("Ranks the tables are broadcast to."),
-            "cutoff": _num("MPC cutoff.", "Ha", False),
-            "grid": {**_SHAPE, "description": "Real-space grid of the tables."},
-            "n_max": _int("Number of grids of the extrapolation.", False),
+            # A rank that does not build the tables (per-rank verbosity) prints only the broadcast and total-time lines.
+            "cutoff": _num("MPC cutoff; null on a rank that does not build the tables.", "Ha"),
+            "grid": _nullable(
+                {**_SHAPE, "description": "Real-space grid of the tables; null on a rank that does not build them."}
+            ),
+            "n_max": _int("Number of grids of the extrapolation; null on a rank that does not build the tables."),
             "note": _str("Extrapolation note as printed."),
             "steps": _list(
                 "Timed setup steps, in order.",
@@ -413,11 +417,7 @@ _COMMON = {
     "environment": _ENVIRONMENT,
     "input_parameters": _INPUT,
     "system": _SYSTEM,
-    "unparsed_numeric_lines": _list(
-        "Lines that print a number the parser does not structure; normally empty.",
-        {"type": "string"},
-    ),
-    "exception": _str("Last exception reported by jqmc (added by the plugin, only when one was reported)."),
+    "exception": _str("The exception that stopped the run ('TypeName: message', from its error record); null when none did."),
 }
 
 _MCMC_TIMING = _map(
@@ -614,8 +614,8 @@ _VMC_STEP = _obj(
                         },
                         nullable=True,
                     ),
-                    "s_stiefel_tangent": _obj(
-                        "MO blocks only: norms of the update's S-Stiefel tangent delta_C S^(1/2).",
+                    "orbital_tangent_step": _obj(
+                        "MO blocks only: norms of the update's orbital tangent step delta_C S^(1/2).",
                         {
                             "frobenius_norm": _num("Frobenius norm.", None, False),
                             "spectral_norm": _num("Spectral norm.", None, False),
@@ -725,12 +725,16 @@ _VMC_STEP = _obj(
 )
 _VMC = {
     **_COMMON,
-    "steps": _list("Optimization steps of this run, in order (of every job, for a run split into several jobs).", _VMC_STEP),
-    "num_jobs": _int(
-        "JqmcRestartWorkChain only, for a run split into several jobs: the number of jobs merged. Then "
-        "`dumped_hamiltonians` and `warnings` are of every job, `total_opt_time_sec` is their sum and "
-        "`opt_timing_breakdown` the average over all steps; the other fields are those of the last job."
+    "num_steps": _int(
+        "Optimization steps of this job (the records of every step: aiida_jqmc.statistics.vmc_steps, "
+        "read again from the results file; of every job for a JqmcRestartWorkChain).",
+        False,
     ),
+    "last_step": {
+        **_nullable(_VMC_STEP),
+        "description": "The last optimization step printed (of the whole run for a JqmcRestartWorkChain); null "
+        "when no step was printed.",
+    },
     "opt_step_counter": _int("Last optimization step printed (cumulative)."),
     "total_opt_steps": _int("Optimization step this run was asked to reach."),
     "dumped_hamiltonians": _list("Hamiltonian files written, in order.", {"type": "string"}),
@@ -771,21 +775,27 @@ _LRDMC = {
     "pressure": _PRESSURE,
 }
 
-_JOB_TYPES = {"mcmc": _MCMC, "vmc": _VMC, "lrdmc-bra": _LRDMC, "lrdmc-tau": _LRDMC}
+# The fields jqmc prints for each job type (aiida_jqmc.calculations.jqmc.JOB_TYPES), and for a run that stopped
+# before jqmc accepted its input (job_type None).
+_FIELDS = {None: _COMMON, "mcmc": _MCMC, "vmc": _VMC, "lrdmc-bra": _LRDMC, "lrdmc-tau": _LRDMC}
 
 
-def output_parameters_schema(job_type: str) -> dict:
-    """JSON Schema of ``output_parameters`` of a JqmcCalculation of *job_type*."""
-    if job_type not in _JOB_TYPES:
-        raise ValueError(f"Unknown job_type {job_type!r}; choose from {sorted(_JOB_TYPES)}.")
-    properties = copy.deepcopy(_JOB_TYPES[job_type])
+def output_parameters_schema(job_type: str | None) -> dict:
+    """JSON Schema of ``output_parameters`` of a JqmcCalculation whose run has *job_type* (a key of ``JOB_TYPES``, or
+    None for a run that stopped before jqmc accepted its input)."""
+    properties = copy.deepcopy(_FIELDS[job_type])
     properties["job_type"] = {**properties["job_type"], "const": job_type}
     return {
         "$schema": _DRAFT,
         "title": f"JqmcCalculation output_parameters ({job_type})",
         **_obj(f"Results of one jqmc run with job_type = {job_type!r}.", properties),
-        "required": sorted(set(properties) - {"exception", "num_jobs"}),
+        "required": sorted(properties),
     }
+
+
+def vmc_step_schema() -> dict:
+    """JSON Schema of one record of :func:`aiida_jqmc.statistics.vmc_steps` (one VMC optimization step)."""
+    return {"$schema": _DRAFT, "title": "VMC optimization step", **copy.deepcopy(_VMC_STEP)}
 
 
 _TOOL_ENERGY = {
@@ -798,6 +808,12 @@ _TOOL_ENERGY = {
 }
 _TOOL_FORCE = {
     "atomic_forces": _FORCES,
+    "pressure": _components(
+        "Brillouin-zone-averaged hydrostatic pressure, printed for a twist checkpoint directory run with "
+        "compute_stress = true; null otherwise.",
+        ("P_hydro",),
+        "Ha/bohr^3",
+    ),
     "num_mpi_ranks": _int("MPI ranks stored in the checkpoint."),
     "num_binned_samples": _int("Total number of binned samples."),
 }
@@ -805,6 +821,7 @@ _TOOL_EXTRAPOLATION = {
     **_value_error("extrapolated_energy", "Energy extrapolated to a -> 0.", "Ha"),
     **_value_error("extrapolated_energy_mpc", "MPC-corrected energy extrapolated to a -> 0.", "Ha"),
     "polynomial_order": _int("Polynomial order in a^2."),
+    "mpc_cutoff": _num("Cutoff of the MPC correction, printed when E_MPC is extrapolated too; null otherwise.", "Ha"),
     "per_alat_results": _list(
         "Energy at each lattice spacing.",
         _obj(
@@ -815,6 +832,43 @@ _TOOL_EXTRAPOLATION = {
                 **_value_error("energy", "Energy at this spacing.", "Ha"),
             },
         ),
+    ),
+    "checkpoints": _list(
+        "The checkpoints read, in order.",
+        _obj(
+            "",
+            {
+                "checkpoint": _str("Checkpoint path as given.", False),
+                "num_mpi_ranks": _int("MPI ranks stored in the checkpoint.", False),
+                "num_binned_samples": _int("Total number of binned samples.", False),
+            },
+        ),
+    ),
+}
+
+
+def _selection_warning(description: str) -> dict:
+    return _obj(
+        description,
+        {
+            "emitted": _bool("Whether jQMC emitted this warning.", False),
+            "messages": _list("The warning lines as jQMC logged them; each names the twist, spin and bands.", _str("", False)),
+        },
+    )
+
+
+# Conversions (`qe`, `trexio convert-to`) given the `orbital_selection` input.
+_TOOL_CONVERSION = {
+    "orbital_selection": _obj(
+        "The orbital selection of the conversion and the warnings jQMC emitted for it.",
+        {
+            "value": _str("The `orbital_selection` passed to jQMC: 'integer' or 'occupation'.", False),
+            "selected_not_fully_occupied": _selection_warning("A selected orbital is not fully occupied."),
+            "fully_occupied_not_selected": _selection_warning("A fully occupied orbital is not selected."),
+            "equal_occupations_split": _selection_warning(
+                "The selection boundary separates orbitals of equal occupation, so the choice is not unique."
+            ),
+        },
     ),
 }
 _TOOL_RESULTS = {
@@ -833,26 +887,31 @@ def tool_commands_with_parameters() -> list[str]:
 
 
 def tool_output_parameters_schema(command: str) -> dict:
-    """JSON Schema of ``output_parameters`` of a JqmcToolCalculation running *command*."""
-    from aiida_jqmc.calculations.tool import SUBCOMMANDS
+    """JSON Schema of ``output_parameters`` of a JqmcToolCalculation running *command*.
+
+    A conversion (``qe``, ``trexio convert-to``) has ``output_parameters`` only when it is given
+    ``orbital_selection``.
+    """
+    from aiida_jqmc.calculations.tool import CONVERSION_COMMANDS, SUBCOMMANDS
 
     result = SUBCOMMANDS[command]["result"]
-    if result not in _TOOL_RESULTS:
+    if command in CONVERSION_COMMANDS:
+        properties = copy.deepcopy(_TOOL_CONVERSION)
+    elif result in _TOOL_RESULTS:
+        properties = copy.deepcopy(_TOOL_RESULTS[result])
+    else:
         raise ValueError(f"{command!r} produces a file, not output_parameters.")
-    properties = copy.deepcopy(_TOOL_RESULTS[result])
     properties["environment"] = _obj(
         "The jqmc-tool that ran (its stderr banner).",
         {"jqmc_version": _str("jqmc version."), "git_commit": _str("Git commit of the jqmc build.")},
     )
-    properties["parser_jqmc"] = copy.deepcopy(_COMMON["parser_jqmc"])
-    properties["warnings"] = _list(
-        "The plugin's warning when the jqmc that parsed the stdout is not the jqmc-tool that ran.", {"type": "string"}
-    )
     properties["non_finite_values"] = copy.deepcopy(_COMMON["non_finite_values"])
-    properties["exception"] = _str("Error reported by jqmc-tool (only when one was reported).")
+    properties["exception"] = _str(
+        "The exception that stopped the command ('TypeName: message', from its error record); null when none did."
+    )
     return {
         "$schema": _DRAFT,
         "title": f"JqmcToolCalculation output_parameters ({command})",
         **_obj(f"Results of `jqmc-tool {command}`.", properties),
-        "required": sorted(set(properties) - {"exception"}),
+        "required": sorted(properties),
     }

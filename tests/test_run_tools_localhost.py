@@ -196,6 +196,25 @@ def test_lrdmc_bra_with_forces_and_extrapolation(jqmc_code, jqmc_tool_code, hami
     assert assert_tool_complete(extrapolation)["extrapolated_energy"] is not None
     assert extrapolation.outputs.output_graph.filename == "graph.pdf"
 
+    # A single fit can use one cleaned spacing and one surviving remote checkpoint.
+    from aiida_jqmc.checkpoints import archive_checkpoint
+    from aiida_jqmc.statistics import sampling_error_uncertainty
+
+    archives = {label: archive_checkpoint(folder) for label, folder in remote.items()}
+    remote["a020"]._clean()
+    mixed = _tool(
+        jqmc_tool_code,
+        "lrdmc extrapolate-energy",
+        parent_folders=remote,
+        checkpoint_archives=archives,
+        options={**post, "-p": 1},
+    )
+    result = assert_tool_complete(mixed)
+    for key in ("extrapolated_energy", "extrapolated_energy_error", "per_alat_results"):
+        assert result[key] == extrapolation.outputs.output_parameters[key]
+    sigma = result["extrapolated_energy_error"]
+    assert 0 < sampling_error_uncertainty(sigma, result, "lrdmc-bra", {}, 2, "lrdmc extrapolate-energy", post) < sigma
+
 
 def test_lrdmc_tau(jqmc_code, hamiltonian, options):
     lrdmc = {

@@ -244,3 +244,43 @@ def test_vmc_at_a_per_rank_verbosity(jqmc_code, hamiltonian, options):
     assert node.outputs.retrieved.get_object_content("aiida.out") == ""
     assert out["num_steps"] == 2
     assert node.outputs.output_hamiltonian.filename == "hamiltonian_data_opt_step_2.h5"
+
+
+def test_accepted_checkpoint_survives_remote_cleanup(jqmc_code, jqmc_tool_code, hamiltonian, options):
+    """The same accepted bytes and original parent counter serve both restart and post-processing."""
+    from pathlib import Path
+
+    from aiida_jqmc.checkpoints import archive_checkpoint
+
+    _, parent = run_get_node(
+        JqmcCalculation, code=jqmc_code, hamiltonian=hamiltonian, parameters=_mcmc(60), metadata={"options": options}
+    )
+    assert parent.is_finished_ok, parent.exit_message
+    remote = parent.outputs.remote_folder
+    archive = archive_checkpoint(remote)
+    energies = []
+    for remove in (False, True):
+        if remove:
+            (Path(remote.get_remote_path()) / "restart.h5").unlink()
+        _, run = run_get_node(
+            JqmcCalculation,
+            code=jqmc_code,
+            parent_folder=remote,
+            checkpoint_archive=archive,
+            parameters=_mcmc(20),
+            metadata={"options": options},
+        )
+        assert run.is_finished_ok, run.exit_message
+        assert run.outputs.output_parameters["mcmc_counter"] == 80
+        _, tool = run_get_node(
+            CalculationFactory("jqmc.tool"),
+            code=jqmc_tool_code,
+            parent_folders={"m": remote},
+            checkpoint_archives={"m": archive},
+            command=orm.Str("mcmc compute-energy"),
+            options=orm.Dict({"-b": 5, "-w": 10}),
+            metadata={"options": {**options, "withmpi": False}},
+        )
+        assert tool.is_finished_ok, tool.exit_message
+        energies.append(tool.outputs.output_parameters["energy"])
+    assert energies[0] == energies[1]

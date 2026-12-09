@@ -168,6 +168,12 @@ def test_twist_average_run_restart_and_post_processing(jqmc_code, jqmc_tool_code
     checkpoints = node.outputs.retrieved.base.repository.list_object_names("restart_twists")
     assert {f"twist_{i:03d}.h5" for i in range(NUM_TWISTS)} | {"shared_state.h5"} <= set(checkpoints)
 
+    from aiida_jqmc.checkpoints import archive_checkpoint, archive_error
+
+    archive = archive_checkpoint(node.outputs.remote_folder, node.outputs.retrieved)
+    assert set(archive.base.attributes.get("members")) == set(checkpoints)
+    assert "per-twist" in archive_error(archive, node.outputs.remote_folder)
+
     # Every twist is complete: the restart reproduces the result without sampling again.
     again = _run(jqmc_code, parameters, NUM_TWISTS, parent_folder=node.outputs.remote_folder)
     assert assert_complete(again, "mcmc")["twist_average"] == out["twist_average"]

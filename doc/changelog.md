@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.1.0a3 (alpha)
+
+The minimum supported jQMC version remains 0.3.0a2.
+
+### Features
+
+- **Keep checkpoints for later restarts and analysis.** Archive a sampling
+  checkpoint in AiiDA before cleaning up the job directory. For a single-file
+  checkpoint, pass `checkpoint_archive` with the original `parent_folder` to
+  restart on the same computer. Checkpoint-reading tools accept
+  `checkpoint_archives` keyed by `parent_folders`, so an extrapolation can still
+  use checkpoints whose remote files have been removed. The original parent
+  and cumulative step count are preserved. Per-twist checkpoint directories
+  can be archived, but restoring them from the archive is unsupported. See
+  {ref}`restoring-accepted-checkpoint`.
+
+### Python API changes
+
+- `aiida_jqmc.checkpoints.archive_checkpoint` stores a checkpoint as
+  `SinglefileData` with its parent and checksum. It can also use the checkpoint
+  from the original calculation's `retrieved` folder if it was retrieved.
+- `aiida_jqmc.statistics.sampling_error_uncertainty` estimates the statistical
+  uncertainty of an energy error bar from the number of independent blocks.
+  It also supports LRDMC extrapolation when the checkpoint block counts agree.
+
 ## v0.1.0a2 (alpha)
 
 ### Features

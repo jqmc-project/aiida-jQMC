@@ -138,7 +138,7 @@ author = "Kosuke Nakano"
 copyright = f"{datetime.now().year}, {author}"
 # The release this manual describes, as jQMC's manual: a build from a branch
 # that follows a release tag (rc-gh-pages) would otherwise show a dev version.
-release = "0.1.0a2"
+release = "0.1.0a3"
 version = ".".join(release.split(".")[:2])
 
 pygments_style = "sphinx"

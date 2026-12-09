@@ -190,6 +190,8 @@ class JqmcRestartWorkChain(BaseRestartWorkChain):
             parameters[self.ctx.job_type][self.ctx.step_key] = self.ctx.target - counter
         if folder is not None:
             parameters = without_frozen_keys(parameters, self.ctx.job_type)
+            if folder.uuid != getattr(self.ctx.inputs.get("parent_folder"), "uuid", None):
+                self.ctx.inputs.pop("checkpoint_archive", None)
             self.ctx.inputs.parent_folder = folder
             self.ctx.inputs.pop("hamiltonian", None)
         self.ctx.inputs.parameters = orm.Dict(parameters)

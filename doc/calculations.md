@@ -298,3 +298,16 @@ is only in the job's stderr.
 .. aiida-calcjob:: JqmcCalculation
     :module: aiida_jqmc.calculations.jqmc
 ```
+
+(restoring-accepted-checkpoint)=
+
+## Restoring an accepted checkpoint
+
+Create a repository snapshot with `aiida_jqmc.checkpoints.archive_checkpoint(parent_folder, retrieved)`.
+The optional `retrieved` folder must belong to the same CalcJob. For a single-file checkpoint (`restart.h5`),
+pass the resulting `SinglefileData` as `checkpoint_archive` alongside the original `parent_folder`. A
+checkpoint-reading tool accepts `checkpoint_archives`, keyed by the corresponding entries in `parent_folders`.
+Each CalcJob stages verified bytes on the original computer and keeps the original parent link and cumulative
+counter. If the remote file is missing or its checksum has changed, staging uses the archived copy. Transport
+and permission errors stop staging. Per-twist checkpoint directories can be archived as ZIP files with a
+member manifest. Restoring a per-twist checkpoint from its archive is unsupported.

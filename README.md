@@ -20,8 +20,9 @@ records the full provenance. The documentation is available from
 [![aiida_version](https://img.shields.io/badge/AiiDA-%E2%89%A52.8%2C%20%3C3-blue)](https://www.aiida.net)
 ![pypi_version](https://badge.fury.io/py/aiida-jqmc.svg)
 
-Full Python coverage measures `aiida_jqmc` over all tests, including the ones
-that run jqmc, in the latest forge snapshot promoted to this repository. Click
+Full Python coverage measures `aiida_jqmc` over all tests against the minimum
+supported public jqmc release, including tests that run jqmc with MPI. It covers
+the latest forge snapshot promoted to this repository. Click
 the badge for the tested commit and update date. The badge becomes available
 after the first promotion; until then no coverage value is published.
 

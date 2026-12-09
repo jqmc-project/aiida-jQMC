@@ -65,6 +65,7 @@ __all__ = (
     "read_job_results",
     "retrieved_job_results",
     "run_jobs",
+    "sampling_error_uncertainty",
     "steps_to_target_error",
     "vmc_indicators",
     "vmc_sampling_steps_for_target_error",
@@ -315,6 +316,45 @@ def error_of_error(error: float, num_blocks: int) -> float:
     if num_blocks < 2:
         raise ValueError("At least two blocks are needed for an error bar.")
     return float(error) / math.sqrt(2.0 * (num_blocks - 1))
+
+
+def sampling_error_uncertainty(sigma, output, job_type, parameters, mpi_processes, command=None, options=None):
+    """Uncertainty of an energy standard error, including the unweighted polynomial intercept.
+
+    The tool records the number of independent binned samples. Older outputs can use the
+    explicit binning settings and walker layout of their producing calculation.
+    """
+    import numpy as np
+
+    if not isinstance(sigma, (float, int)) or not math.isfinite(sigma) or sigma < 0:
+        raise ValueError("Missing or invalid statistical error")
+    options = options or {}
+    bins = output.get("num_binned_samples")
+    if command == "lrdmc extrapolate-energy":
+        counts = {item["num_binned_samples"] for item in output.get("checkpoints", [])}
+        if len(counts) > 1:
+            raise ValueError("Extrapolated checkpoints have different block counts and no per-spacing assignment")
+        bins = next(iter(counts), None)
+    if bins is None:
+        key = "num_mcmc_bin_blocks" if job_type == "mcmc" else "num_gfmc_bin_blocks"
+        bins = options.get("-b", options.get("--" + key)) if command else parameters.get(f"[{job_type}] {key}")
+        if bins is None:
+            raise ValueError("Missing independent block count for the accepted energy")
+        if job_type == "mcmc":
+            bins = int(bins) * parameters["[control] number_of_walkers"] * mpi_processes
+    delta = error_of_error(sigma, int(bins))
+    if command != "lrdmc extrapolate-energy" or sigma == 0:
+        return delta
+    points = [p for p in output.get("per_alat_results", []) if p.get("quantity", "E") == "E"]
+    order = output.get("polynomial_order")
+    if not isinstance(order, int) or order < 0 or len({p["alat"] for p in points}) < order + 1:
+        raise ValueError("Missing distinct lattice spacings or fit order for the accepted extrapolation")
+    design = np.vander([p["alat"] ** 2 for p in points], N=order + 1, increasing=True)
+    terms = np.linalg.pinv(design)[0] * [p["energy_error"] for p in points]
+    if not math.isclose(np.linalg.norm(terms), sigma, rel_tol=1e-6):
+        raise ValueError("Reconstructed error disagrees with the accepted extrapolation")
+    # Satterthwaite degrees of freedom for independent per-spacing variance estimates.
+    return float(delta * np.sqrt(np.sum((terms / sigma) ** 4)))
 
 
 def crossing(values: list[float], observed: list[float], target: float) -> float | None:

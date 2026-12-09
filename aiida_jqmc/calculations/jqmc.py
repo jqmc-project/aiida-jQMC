@@ -53,6 +53,8 @@ from jqmc.output_json import (
     rank_log_filename,
 )
 
+from aiida_jqmc.checkpoints import archive_error, stage_checkpoint
+
 __all__ = (
     "JOB_TYPES",
     "JobType",
@@ -218,6 +220,8 @@ def validate_inputs(value: dict, ctx) -> str | None:
     if wall <= margin:
         return f"max_wallclock_seconds ({wall}) must be larger than max_time_margin ({margin})."
 
+    if "checkpoint_archive" in value and (error := archive_error(value["checkpoint_archive"], value.get("parent_folder"))):
+        return error
     if "parent_folder" in value:
         return _validate_restart(value)
     return None
@@ -292,6 +296,7 @@ class JqmcCalculation(CalcJob):
             required=False,
             help="The `remote_folder` of a previous JqmcCalculation whose checkpoint is continued.",
         )
+        spec.input("checkpoint_archive", valid_type=orm.SinglefileData, required=False)
         spec.input(
             "metadata.options.max_time_margin",
             valid_type=int,
@@ -402,7 +407,9 @@ class JqmcCalculation(CalcJob):
         if restart:
             parent = self.inputs.parent_folder
             source = (parent.computer.uuid, f"{parent.get_remote_path()}/{checkpoint}", checkpoint)
-            if twist:
+            if "checkpoint_archive" in self.inputs:
+                stage_checkpoint(parent, self.inputs.checkpoint_archive, folder, checkpoint)
+            elif twist:
                 # jqmc writes into the checkpoint directory: copy it, so the parent's stays as it was.
                 remote_copy_list.append(source)
                 # jqmc selects the twist-averaged route from the Hamiltonian file, also on restart. Copy the one that
@@ -434,6 +441,8 @@ class JqmcCalculation(CalcJob):
 
         calcinfo = datastructures.CalcInfo()
         calcinfo.codes_info = [codeinfo]
+        if "checkpoint_archive" in self.inputs:
+            calcinfo.provenance_exclude_list = [checkpoint]
         calcinfo.local_copy_list = local_copy_list
         calcinfo.remote_symlink_list = remote_symlink_list
         calcinfo.remote_copy_list = remote_copy_list

@@ -367,3 +367,48 @@ def test_is_tiled_hamiltonian_recognizes_tiled_orbitals():
     assert not is_tiled_hamiltonian(DATA_DIR / "H2_ecp_ccpvdz_jsd.h5")
     assert is_tiled_hamiltonian(DATA_DIR / "tiling" / "hamiltonian" / "lithium_tiled_211_gamma.h5")
     assert is_tiled_hamiltonian(DATA_DIR / "tiling" / "hamiltonian" / "lithium_tiled_211_twist_average.h5")
+
+
+def test_archived_checkpoint_errors(jqmc_code, hamiltonian, tmp_path, monkeypatch):
+    from aiida.common.folders import SandboxFolder
+
+    from aiida_jqmc import checkpoints
+
+    from .conftest import jqmc_remote_folder
+
+    remote = jqmc_remote_folder(jqmc_code.computer, hamiltonian, tmp_path)
+    with pytest.raises(ValueError, match="missing remotely and in AiiDA"):
+        checkpoints.archive_checkpoint(remote)
+    path = tmp_path / "restart.h5"
+    with hamiltonian.open(mode="rb") as stream:
+        path.write_bytes(stream.read())
+    with pytest.raises(ValueError, match="missing checkpoint metadata"):
+        checkpoints.archive_checkpoint(remote)
+    import h5py
+
+    with h5py.File(path, "w") as checkpoint:
+        meta = checkpoint.create_group("_meta")
+        meta.attrs.update({"driver_type": "MCMC", "mpi_size": 1})
+        checkpoint.create_group("hamiltonian_data")
+        for name in ("driver_config", "observables", "rng_state", "walker_state"):
+            checkpoint.create_group(f"rank_0/{name}")
+    archive = checkpoints.archive_checkpoint(remote)
+    path.write_bytes(b"damaged")
+    with SandboxFolder() as folder:
+        checkpoints.stage_checkpoint(remote, archive, folder, "recovered.h5")
+        with folder.open("recovered.h5", "rb") as stream, archive.open(mode="rb") as expected:
+            assert stream.read() == expected.read()
+
+        for exc in (PermissionError("access denied"), TimeoutError("timeout")):
+
+            def fail(*args, error=exc):
+                raise error
+
+            monkeypatch.setattr(checkpoints, "_download", fail)
+            with pytest.raises(type(exc), match=str(exc)):
+                checkpoints.stage_checkpoint(remote, archive, folder, "failed.h5")
+        monkeypatch.setattr(checkpoints, "_download", lambda *_: False)
+        broken = archive.clone()
+        broken.base.attributes.set("checkpoint_sha256", "0" * 64)
+        with pytest.raises(ValueError, match="no verified restart"):
+            checkpoints.stage_checkpoint(remote, broken, folder, "failed.h5")

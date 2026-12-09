@@ -45,6 +45,7 @@ from aiida.engine.processes.calcjobs.calcjob import validate_calc_job
 from jqmc.output_json import TOOL_OUTPUT_FILENAME
 
 from aiida_jqmc.calculations.jqmc import checkpoint_name, jqmc_folder_error, results_filename
+from aiida_jqmc.checkpoints import archive_error, stage_checkpoint
 
 __all__ = ("CONVERSION_COMMANDS", "INPUTS", "OUTPUT_FILES", "SUBCOMMANDS", "Input", "JqmcToolCalculation")
 
@@ -174,6 +175,11 @@ def validate_inputs(value: dict, ctx) -> str | None:
     folders = value.get("parent_folders", {})
     if kind.one_folder and "parent_folders" in value and len(folders) != 1:
         return f"{command!r} reads exactly one of `parent_folders`, got {len(folders)}."
+    for key, archive in value.get("checkpoint_archives", {}).items():
+        if SUBCOMMANDS[command]["input"] not in ("checkpoint", "checkpoints"):
+            return "checkpoint_archives requires a checkpoint-reading command"
+        if error := archive_error(archive, folders.get(key)):
+            return error
     for key, folder in folders.items():
         if kind.jqmc_folders and (error := jqmc_folder_error(folder, f"parent_folders.{key}")):
             return error
@@ -240,6 +246,7 @@ class JqmcToolCalculation(CalcJob):
             required=False,
             help="``vmc average-wf``: the Hamiltonian files of the optimization steps, passed in key order.",
         )
+        spec.input_namespace("checkpoint_archives", valid_type=orm.SinglefileData, dynamic=True, required=False)
         spec.input_namespace(
             "parent_folders",
             valid_type=orm.RemoteData,
@@ -379,7 +386,11 @@ class JqmcToolCalculation(CalcJob):
                 name = checkpoint_name(parent.creator)
                 path = f"{key}/{name}"
                 folder.get_subfolder(key, create=True)
-                remote_symlink_list.append((parent.computer.uuid, f"{parent.get_remote_path()}/{name}", path))
+                archive = self.inputs.get("checkpoint_archives", {}).get(key)
+                if archive is not None:
+                    stage_checkpoint(parent, archive, folder, path)
+                else:
+                    remote_symlink_list.append((parent.computer.uuid, f"{parent.get_remote_path()}/{name}", path))
                 positional.append(path)
         if SUBCOMMANDS[command]["result"] in OUTPUT_FILES:
             name, _ = OUTPUT_FILES[SUBCOMMANDS[command]["result"]]
@@ -411,6 +422,7 @@ class JqmcToolCalculation(CalcJob):
         calcinfo = datastructures.CalcInfo()
         calcinfo.codes_info = [codeinfo]
         calcinfo.local_copy_list = local_copy_list
+        calcinfo.provenance_exclude_list = [f"{key}/restart.h5" for key in self.inputs.get("checkpoint_archives", {})]
         calcinfo.remote_symlink_list = remote_symlink_list
         calcinfo.retrieve_list = retrieve_list
         return calcinfo
